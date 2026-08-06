@@ -1,0 +1,88 @@
+# CyberSim Range Infra
+
+Ansible playbooks that build the Active Directory lab infrastructure a
+[CyberSim](../CyberSim) range runs on: a domain controller (cloned from a
+VMware template, promoted as the first DC of a fresh forest), a realistic
+enterprise OU/group/service-account layout on top of it, and puppet-host
+provisioning (domain-joined or local accounts) on the Windows/Linux
+machines CyberSim's own agent drives.
+
+## Why this is a separate project from CyberSim
+
+CyberSim's actual job starts *after* a host already has a real, logged-in
+user session -- its agent drives whatever's already authenticated there
+(a browser, an email client, a file share) to produce genuine activity
+and logs. It has no need to own the concern of *how that host got its
+account, joined a domain, or ended up with something worth attacking
+sitting on the network* -- that's range/infrastructure-building, a
+different job done before CyberSim ever launches a run. This repo used to
+live inside CyberSim's own tree (`provisioning/`); it was split out once
+that distinction became clear, so CyberSim's repo only reflects what
+CyberSim (the server/agent/scoring application) actually does, and this
+one only reflects building the range it runs against.
+
+## Authorized use only
+
+This provisions a real Active Directory forest with deliberately
+misconfigured, kerberoastable service accounts (see "Enterprise
+structure" below) -- exactly what makes it useful for validating
+detection tooling is what would make it harmful pointed at something you
+don't control. Use this only in an environment you own or are explicitly
+authorized to build and test in -- a cyber range, an isolated lab, or a
+sanctioned engagement with written authorization. Never reuse real
+credentials (domain accounts, API keys) in this repo's configs.
+
+## Contents
+
+- `build_domain_controller.yml` + `roles/dc_provision/`,
+  `roles/dc_ad_forest/`, `roles/dc_dns_config/` -- clone a DC from a
+  prepared template, promote it as the first DC of a new forest, finish
+  DNS so in-band clients are ready to join.
+- `prepare_dc_template.yml` + `roles/dc_template_prep/` -- one-time:
+  generalize an existing Windows Server VM into a reusable DC template.
+- `build_enterprise_structure.yml` + `roles/dc_enterprise_structure/` --
+  build a realistic OU/group/service-account layout on an already-
+  promoted domain, including deliberately kerberoastable service
+  accounts.
+- `add_windows_user.yml` / `add_linux_user.yml` -- provision a puppet
+  identity on a range host (domain-joined or local, Windows; local,
+  Linux) for a CyberSim agent to run as.
+- `scripts/vmware_guestexec.py` -- runs an arbitrary program inside a
+  VMware guest over the vSphere/ESXi API (fills a gap `community.vmware`
+  doesn't cover).
+
+See `DEVELOPER_NOTES.md` for the full mechanics, standalone-ESXi quirks,
+and what's still unverified/unbuilt.
+
+## Setup
+
+```bash
+ansible-galaxy collection install -r requirements.yml
+cp group_vars/all/vars.yml.example group_vars/all/vars.yml
+cp group_vars/all/vault.yml.example group_vars/all/vault.yml
+# fill in vault.yml, then:
+ansible-vault encrypt group_vars/all/vault.yml
+cp inventory.ini.example inventory.ini
+# fill in your OOB-network hosts
+```
+
+## Usage
+
+```bash
+# One-time: generalize a Windows Server VM into a reusable DC template.
+ansible-playbook -i inventory.ini prepare_dc_template.yml --ask-vault-pass
+
+# Per lab: clone the template, promote the forest, finish DNS.
+ansible-playbook -i inventory.ini build_domain_controller.yml --ask-vault-pass
+
+# Build the OU/group/kerberoastable-service-account layout.
+ansible-playbook -i inventory.ini build_enterprise_structure.yml --ask-vault-pass
+
+# Provision a puppet identity on a Windows range host (domain-joined by default).
+ansible-playbook -i inventory.ini add_windows_user.yml --ask-vault-pass \
+  -e "target_user=jsmith target_persona=finance_analyst target_password=REDACTED domain_name=lab.local"
+
+# Provision a puppet identity on a Linux range host (local account only).
+ansible-playbook -i inventory.ini add_linux_user.yml \
+  -e "target_user=jsmith target_persona=finance_analyst"
+```
