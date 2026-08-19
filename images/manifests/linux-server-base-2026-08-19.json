@@ -1,0 +1,53 @@
+{
+  "artifact": {
+    "filename": "linux-server-base.ova",
+    "size_bytes": 2934965760,
+    "sha256": "c4196590393075f3a45853a329d0f2daebe4d5a363e94359c54c93c8ad2704f5"
+  },
+  "operating_system": {
+    "distribution": "Rocky Linux",
+    "release": "9.8 (Blue Onyx)",
+    "kernel": "5.14.0-687.39.1.el9_8.x86_64",
+    "architecture": "x86_64"
+  },
+  "virtual_hardware": {
+    "vmx_version": 19,
+    "guest_os_type": "rhel9_64Guest",
+    "cpus": 2,
+    "memory_mb": 2048,
+    "disk_gib": 32,
+    "network_adapter": "vmxnet3"
+  },
+  "source": {
+    "installer": "[datastore1] ISO/Rocky-9.4-x86_64-dvd.iso",
+    "installer_sha256": "e20445907daefbfcdb05ba034e9fc4cf91e0e8dc164ebd7266ffb8fdd8ea99e7",
+    "repository_commit": "e91eaaea9d051189d18adc8e4f40d1357b7a008d",
+    "esxi": "7.0.3 build-21930508",
+    "govc": "0.55.1"
+  },
+  "build": {
+    "completed_utc": "2026-08-19T03:34:00Z",
+    "builder_vm": "CyberSim-Linux-Base-Build",
+    "temporary_address": "10.20.20.250",
+    "temporary_port_group": "Vlan20"
+  },
+  "validation": {
+    "selinux": "Enforcing",
+    "services_active": ["sshd", "vmtoolsd", "chronyd", "firewalld"],
+    "python": "3.9.25",
+    "first_boot_identity_regeneration_enabled": true,
+    "machine_identity_sanitized": true,
+    "ssh_host_keys_sanitized": true,
+    "network_identity_sanitized": true,
+    "ovf_manifest_algorithm": "SHA1 (ESXi 7 standalone importer compatibility)",
+    "ovf_manifest_verified": true,
+    "ova_sha256_verified": true
+  },
+  "intended_roles": [
+    "mail_server",
+    "file_server",
+    "web_server",
+    "database_server",
+    "security_server"
+  ]
+}

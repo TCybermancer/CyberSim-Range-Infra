@@ -1,0 +1,31 @@
+---
+- name: Configure the CyberSim mail server
+  hosts: mail_servers
+  gather_facts: true
+  roles:
+    - mail_server
+
+- name: Publish mail records in Active Directory DNS
+  hosts: domain_controller
+  gather_facts: false
+  tasks:
+    - name: Publish the mail server address
+      community.windows.win_dns_record:
+        name: mail
+        type: A
+        value: "{{ hostvars[groups['mail_servers'][0]].ansible_host }}"
+        zone: "{{ domain_name }}"
+
+    - name: Check the domain mail exchanger
+      ansible.windows.win_shell: |
+        $record = Get-DnsServerResourceRecord -ZoneName '{{ domain_name }}' -Name '@' -RRType MX -ErrorAction SilentlyContinue |
+          Where-Object { $_.RecordData.MailExchange -eq 'mail.{{ domain_name }}.' -and $_.RecordData.Preference -eq 10 }
+        if ($record) {
+          'EXISTS'
+        }
+        else {
+          Add-DnsServerResourceRecordMX -ZoneName '{{ domain_name }}' -Name '@' -MailExchange 'mail.{{ domain_name }}.' -Preference 10
+          'CREATED'
+        }
+      register: mail_mx_record
+      changed_when: "'CREATED' in mail_mx_record.stdout"

@@ -1,0 +1,83 @@
+---
+- name: Set the service hostname
+  ansible.builtin.hostname:
+    name: "{{ mail_server_hostname }}"
+
+- name: Install SMTP and IMAP services
+  ansible.builtin.dnf:
+    name:
+      - postfix
+      - dovecot
+      - s-nail
+      - openssl
+    state: present
+
+- name: Install the Postfix configuration
+  ansible.builtin.template:
+    src: main.cf.j2
+    dest: /etc/postfix/main.cf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart postfix
+
+- name: Install the Postfix service definitions
+  ansible.builtin.template:
+    src: master.cf.j2
+    dest: /etc/postfix/master.cf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart postfix
+
+- name: Install the Dovecot range configuration
+  ansible.builtin.template:
+    src: 10-cybersim.conf.j2
+    dest: /etc/dovecot/conf.d/10-cybersim.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart dovecot
+
+- name: Create the public lab mail users
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    comment: "{{ item.display_name }}"
+    password: "{{ item.password | password_hash('sha512', (item.name + 'cybersim')[:16]) }}"
+    update_password: on_create
+    create_home: true
+  loop: "{{ mail_lab_users }}"
+  no_log: true
+
+- name: Create each user's Maildir
+  ansible.builtin.command:
+    cmd: >-
+      /usr/bin/install -d -m 0700 -o {{ item.name }} -g {{ item.name }}
+      /home/{{ item.name }}/Maildir/cur
+      /home/{{ item.name }}/Maildir/new
+      /home/{{ item.name }}/Maildir/tmp
+    creates: "/home/{{ item.name }}/Maildir/cur"
+  loop: "{{ mail_lab_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Enable mail services
+  ansible.builtin.service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - postfix
+    - dovecot
+
+- name: Permit mail protocols through the host firewall
+  ansible.posix.firewalld:
+    service: "{{ item }}"
+    permanent: true
+    immediate: true
+    state: enabled
+  loop:
+    - smtp
+    - smtp-submission
+    - imap
+    - imaps

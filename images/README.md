@@ -1,0 +1,35 @@
+# Reusable range images
+
+This directory builds identity-free base images. A base image contains the
+operating system, VMware Tools, SSH, Python, and common administration tools;
+deployment playbooks assign its hostname, addresses, VLANs, roles, and service
+credentials after cloning.
+
+## Linux base
+
+`linux-server/build-standalone-esxi.sh` installs Rocky Linux from the ISO already
+on the reference ESXi datastore. The temporary build VM uses `Vlan20` and the
+reserved build address `10.20.20.250`; do not use that address for another host
+while a build is running.
+
+The script uses `govc` because this standalone ESXi 7 host exposes the SOAP API
+but returns HTTP 400 from the REST session endpoint required by the modern
+Packer vSphere plugin. A vCenter-backed deployment can use Packer's
+`vsphere-iso` builder; the unattended Kickstart and guest scripts are reusable
+with either backend.
+
+```bash
+export GOVC_URL='https://ESXI/sdk'
+export GOVC_USERNAME='root'
+export GOVC_PASSWORD='...'
+export GOVC_INSECURE=1
+images/linux-server/build-standalone-esxi.sh
+```
+
+The script builds, validates, sanitizes, powers off, and exports a VM named
+`CyberSim-Linux-Base-Build`. It refuses to overwrite an existing VM or output
+directory.
+
+OVA files and build caches are ignored. Check in the generated manifest and
+SHA-256 file under `images/manifests/` so an artifact can always be traced back
+to the source commit that produced it.

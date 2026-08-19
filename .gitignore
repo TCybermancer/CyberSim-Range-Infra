@@ -20,3 +20,9 @@ collections/
 
 # Test run artifacts (see tests/README.md)
 tests/.smoke-results/
+
+# Image-builder output and local credentials. OVAs are release artifacts,
+# not source; publish their manifests/checksums instead.
+images/output/
+images/packer_cache/
+images/**/*.auto.pkrvars.hcl

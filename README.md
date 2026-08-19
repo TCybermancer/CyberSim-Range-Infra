@@ -47,6 +47,10 @@ credentials (domain accounts, API keys) in this repo's configs.
 - `add_windows_user.yml` / `add_linux_user.yml` -- provision a puppet
   identity on a range host (domain-joined or local, Windows; local,
   Linux) for a CyberSim agent to run as.
+- `images/linux-server/` -- build and sanitize a reusable Rocky Linux OVA for
+  standalone ESXi; `images/manifests/` records artifact provenance.
+- `deploy_mail_server.yml` + `roles/mail_server/` -- configure a cloned Linux
+  base as MAIL-01 with Postfix/Dovecot and publish its AD DNS A/MX records.
 - `scripts/vmware_guestexec.py` -- runs an arbitrary program inside a
   VMware guest over the vSphere/ESXi API (fills a gap `community.vmware`
   doesn't cover).
@@ -87,6 +91,9 @@ ansible-playbook -i inventory.ini build_domain_controller.yml --ask-vault-pass
 
 # Build the OU/group/kerberoastable-service-account layout.
 ansible-playbook -i inventory.ini build_enterprise_structure.yml --ask-vault-pass
+
+# Configure MAIL-01 and publish its A/MX records on ACME-DC.
+ansible-playbook -i inventory.ini deploy_mail_server.yml --ask-vault-pass
 
 # Provision a puppet identity on a Windows range host (domain-joined by default).
 ansible-playbook -i inventory.ini add_windows_user.yml --ask-vault-pass \

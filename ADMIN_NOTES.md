@@ -15,6 +15,7 @@ for anything other than repeatable testing.
 | Backup service account | `CYBERLAB\svc_backup` | `BackupSvc-ChangeMe!2026` |
 | Reference ACME-DC administrator | `CYBERLAB\Administrator` | `1qaz2wsx!QAZ@WSX` |
 | Reference pfSense lab firewall | `admin` | `pfsense` |
+| MAIL-01 puppet mailbox | `jsmith` | `changeme` |
 
 The SQL and web passwords are deliberately stale/weak lab credentials. Their
 accounts are configured for RC4 so a sanctioned red-team exercise can produce
@@ -33,6 +34,13 @@ them in an encrypted `group_vars/all/vault.yml`; do not add them to this file.
 - OOB ESXi port group: `Vlan200`
 - Inter-VLAN router: `10.20.20.1` on VLAN 20 and `192.168.200.2` on VLAN 200
 - Reference pfSense management address: `192.168.200.1`
+- Mail server: `mail.cyberlab.acme.com` (`10.20.20.20/24` on VLAN 20)
+
+`deploy_mail_server.yml` installs Postfix and Dovecot, publishes the `mail` A
+record and the forest-root MX record, and permits SMTP (25), authenticated
+submission (587), IMAP (143), and IMAPS (993). The verified reference
+deployment accepts `jsmith@cyberlab.acme.com`; its public default is listed
+above and can be overridden through `mail_lab_users`.
 
 ACME-DC is Windows Server 2012. Current Ansible Windows modules required it to
 be upgraded from PowerShell 3.0 to Windows Management Framework 5.1
