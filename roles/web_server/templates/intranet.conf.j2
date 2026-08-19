@@ -1,0 +1,14 @@
+<VirtualHost *:80>
+    ServerName {{ web_server_name }}
+    ServerAlias {{ web_server_hostname }}
+    DocumentRoot {{ web_server_document_root }}
+    DirectoryIndex index.php
+
+    <Directory "{{ web_server_document_root }}">
+        AllowOverride None
+        Require all granted
+    </Directory>
+
+    ErrorLog logs/intranet-error.log
+    CustomLog logs/intranet-access.log combined
+</VirtualHost>

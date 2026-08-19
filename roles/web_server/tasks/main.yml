@@ -1,0 +1,63 @@
+---
+- name: Set the web-server hostname
+  ansible.builtin.hostname:
+    name: "{{ web_server_hostname }}"
+
+- name: Install the Apache and PHP runtime
+  ansible.builtin.dnf:
+    name:
+      - httpd
+      - mod_ssl
+      - php
+      - php-json
+    state: present
+
+- name: Create the intranet document root
+  ansible.builtin.file:
+    path: "{{ web_server_document_root }}"
+    state: directory
+    owner: apache
+    group: apache
+    mode: "0755"
+
+- name: Install the intranet virtual host
+  ansible.builtin.template:
+    src: intranet.conf.j2
+    dest: /etc/httpd/conf.d/intranet.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Apache
+
+- name: Install the intranet portal
+  ansible.builtin.template:
+    src: index.php.j2
+    dest: "{{ web_server_document_root }}/index.php"
+    owner: apache
+    group: apache
+    mode: "0644"
+  notify: Restart Apache
+
+- name: Install the health endpoint
+  ansible.builtin.copy:
+    content: "<?php header('Content-Type: application/json'); echo json_encode(['status' => 'ok', 'service' => 'cybersim-intranet']); ?>\n"
+    dest: "{{ web_server_document_root }}/health.php"
+    owner: apache
+    group: apache
+    mode: "0644"
+
+- name: Enable Apache
+  ansible.builtin.service:
+    name: httpd
+    enabled: true
+    state: started
+
+- name: Permit HTTP and HTTPS through the host firewall
+  ansible.posix.firewalld:
+    service: "{{ item }}"
+    permanent: true
+    immediate: true
+    state: enabled
+  loop:
+    - http
+    - https

@@ -1,0 +1,17 @@
+---
+- name: Configure the CyberSim internal web server
+  hosts: web_servers
+  gather_facts: true
+  roles:
+    - web_server
+
+- name: Publish the intranet in Active Directory DNS
+  hosts: domain_controller
+  gather_facts: false
+  tasks:
+    - name: Publish the intranet address
+      community.windows.win_dns_record:
+        name: intranet
+        type: A
+        value: "{{ hostvars[groups['web_servers'][0]].ansible_host }}"
+        zone: "{{ domain_name }}"

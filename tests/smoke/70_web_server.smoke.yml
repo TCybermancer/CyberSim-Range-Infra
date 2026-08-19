@@ -1,0 +1,38 @@
+---
+- name: Verify WEB-01 intranet services
+  hosts: web_servers
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Verify Apache is active
+      ansible.builtin.command: systemctl is-active httpd
+      changed_when: false
+
+    - name: Validate Apache configuration
+      ansible.builtin.command: apachectl configtest
+      changed_when: false
+
+    - name: Read the local health endpoint
+      ansible.builtin.uri:
+        url: http://127.0.0.1/health.php
+        return_content: true
+      register: web_health
+
+    - name: Assert the application health response
+      ansible.builtin.assert:
+        that:
+          - web_health.json.status == 'ok'
+          - web_health.json.service == 'cybersim-intranet'
+
+- name: Verify WEB-01 DNS publication
+  hosts: domain_controller
+  gather_facts: false
+  tasks:
+    - name: Resolve the intranet record on ACME-DC
+      ansible.windows.win_powershell:
+        script: |
+          $a = Resolve-DnsName -Server 127.0.0.1 -Name 'intranet.{{ domain_name }}' -Type A
+          if ($a.IPAddress -notcontains '{{ hostvars[groups['web_servers'][0]].ansible_host }}') {
+            throw 'The intranet A record is missing or incorrect.'
+          }
+          $Ansible.Changed = $false

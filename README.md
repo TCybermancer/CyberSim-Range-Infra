@@ -53,6 +53,8 @@ credentials (domain accounts, API keys) in this repo's configs.
   base as MAIL-01 with Postfix/Dovecot and publish its AD DNS A/MX records.
 - `deploy_file_server.yml` + `roles/file_server/` -- join FILE-01 to AD and
   publish authenticated Public and Finance-restricted Samba shares.
+- `deploy_web_server.yml` + `roles/web_server/` -- configure WEB-01 as an
+  Apache/PHP intranet and publish its AD DNS record.
 - `scripts/vmware_guestexec.py` -- runs an arbitrary program inside a
   VMware guest over the vSphere/ESXi API (fills a gap `community.vmware`
   doesn't cover).
@@ -99,6 +101,9 @@ ansible-playbook -i inventory.ini deploy_mail_server.yml --ask-vault-pass
 
 # Configure the AD-integrated FILE-01 Samba appliance.
 ansible-playbook -i inventory.ini deploy_file_server.yml --ask-vault-pass
+
+# Configure the WEB-01 internal Apache/PHP portal.
+ansible-playbook -i inventory.ini deploy_web_server.yml --ask-vault-pass
 
 # Provision a puppet identity on a Windows range host (domain-joined by default).
 ansible-playbook -i inventory.ini add_windows_user.yml --ask-vault-pass \

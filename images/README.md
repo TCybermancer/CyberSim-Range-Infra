@@ -49,3 +49,15 @@ After `deploy_file_server.yml` and `tests/smoke/60_file_server.smoke.yml` pass,
 local AD machine secrets, runs the generic identity sanitizer, and exports
 `file-server.ova`. It restores the live reference VM after the export and
 leaves the snapshot until the clean OVA import test passes.
+
+## Web appliance
+
+After `deploy_web_server.yml` and `tests/smoke/70_web_server.smoke.yml` pass,
+`web-server/export-from-vm.sh` snapshots WEB-01, clears Apache logs and PHP
+session data, runs the generic identity sanitizer, and exports
+`web-server.ova`. It restores the live reference VM after export and retains
+the snapshot until a clean OVA import test passes.
+
+On hosts that reject flat-disk allocation, import with a `govc import.spec`
+options file whose `DiskProvisioning` value is `thin`. A full memory
+reservation may also be required when that host cannot allocate VM swap files.

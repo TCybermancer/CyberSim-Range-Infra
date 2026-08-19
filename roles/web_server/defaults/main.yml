@@ -1,0 +1,6 @@
+---
+web_server_hostname: web-01.cyberlab.acme.com
+web_server_name: intranet.cyberlab.acme.com
+web_server_address: 10.20.20.40
+web_server_document_root: /var/www/intranet
+web_server_title: ACME Corporation Intranet

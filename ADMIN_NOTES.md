@@ -36,6 +36,7 @@ them in an encrypted `group_vars/all/vault.yml`; do not add them to this file.
 - Reference pfSense management address: `192.168.200.1`
 - Mail server: `mail.cyberlab.acme.com` (`10.20.20.20/24` on VLAN 20)
 - File server: `file-01.cyberlab.acme.com` (`10.20.20.30/24` on VLAN 20)
+- Web server: `intranet.cyberlab.acme.com` (`10.20.20.40/24` on VLAN 20)
 
 `deploy_mail_server.yml` installs Postfix and Dovecot, publishes the `mail` A
 record and the forest-root MX record, and installs Roundcube at
@@ -56,6 +57,13 @@ Finance group. The reference deployment adds `jsmith` to Finance. Its
 sanitized `file-server.ova` was reimported at temporary address
 `10.20.20.31` and verified to contain no share data, machine password, or
 Kerberos keytab while regenerating unique machine and SSH identities.
+
+`deploy_web_server.yml` installs the ACME Apache/PHP intranet on WEB-01,
+publishes the `intranet` A record, and permits HTTP/HTTPS. The sanitized
+`web-server.ova` was clean-imported on the reference ESXi host and verified
+for regenerated identity, empty logs/session state, portal content, and its
+JSON health endpoint. Its checksum and provenance are under
+`images/manifests/`.
 
 ACME-DC is Windows Server 2012. Current Ansible Windows modules required it to
 be upgraded from PowerShell 3.0 to Windows Management Framework 5.1
