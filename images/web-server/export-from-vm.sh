@@ -30,10 +30,13 @@ done
   exit 1
 }
 
+export GOVC_GUEST_LOGIN="$ssh_user:$ssh_password"
+govc guest.run -vm "$vm_name" /usr/bin/sudo -n /usr/bin/sync
+
 if ! govc snapshot.tree -vm "$vm_name" | grep -Fxq "$snapshot_name"; then
   # Disk state is sufficient for the restore and avoids a multi-gigabyte
   # memory checkpoint that some standalone ESXi datastores cannot allocate.
-  govc snapshot.create -m=false -vm "$vm_name" "$snapshot_name"
+  govc snapshot.create -m=false -q=true -vm "$vm_name" "$snapshot_name"
 fi
 
 export ANSIBLE_HOST_KEY_CHECKING=False OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
@@ -44,7 +47,6 @@ export ANSIBLE_HOST_KEY_CHECKING=False OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
     -m script -a scripts/sanitize-web-appliance.sh
 )
 
-export GOVC_GUEST_LOGIN="$ssh_user:$ssh_password"
 govc guest.run -vm "$vm_name" /usr/bin/sudo -n \
   /usr/bin/systemd-run --unit=cybersim-sanitize-image \
   /usr/local/sbin/cybersim-sanitize-image || true

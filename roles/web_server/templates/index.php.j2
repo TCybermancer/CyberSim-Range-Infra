@@ -4,6 +4,16 @@ $notices = [
   ['Finance reminder', 'Submit expense reports before the monthly close.'],
   ['Security awareness', 'Report suspicious messages to the Security Operations team.'],
 ];
+$employees = [];
+$directoryAvailable = false;
+try {
+  require '/etc/cybersim/intranet-database.php';
+  $db = new PDO($databaseDsn, $databaseUser, $databasePassword, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+  $employees = $db->query('SELECT DisplayName, Department, Email FROM dbo.Employees WHERE IsActive = 1 ORDER BY DisplayName')->fetchAll(PDO::FETCH_ASSOC);
+  $directoryAvailable = true;
+} catch (Throwable $error) {
+  error_log('Employee directory unavailable: ' . $error->getMessage());
+}
 ?>
 <!doctype html>
 <html lang="en">
@@ -21,6 +31,9 @@ $notices = [
     .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:1rem; margin-top:1.5rem; }
     .card { background:white; border:1px solid #d9e2ec; border-radius:10px; padding:1.25rem; box-shadow:0 4px 15px #102a4310; }
     .card h3 { margin-top:0; color:var(--navy); } .tag { display:inline-block; padding:.2rem .55rem; border-radius:1rem; background:var(--pale); color:var(--blue); font-size:.8rem; }
+    table { width:100%; border-collapse:collapse; background:white; border-radius:10px; overflow:hidden; }
+    th, td { padding:.75rem 1rem; border-bottom:1px solid #d9e2ec; text-align:left; } th { background:var(--pale); color:var(--navy); }
+    .unavailable { padding:1rem; border-left:4px solid #d69e2e; background:#fffaf0; }
     footer { text-align:center; padding:2rem; color:#627d98; }
   </style>
 </head>
@@ -31,6 +44,13 @@ $notices = [
     <section id="news"><h2>Company notices</h2><div class="grid">
       <?php foreach ($notices as [$title, $body]): ?><article class="card"><h3><?= htmlspecialchars($title) ?></h3><p><?= htmlspecialchars($body) ?></p></article><?php endforeach; ?>
     </div></section>
+    <section id="directory"><h2>Employee directory</h2>
+      <?php if ($directoryAvailable): ?>
+      <table><thead><tr><th>Name</th><th>Department</th><th>Email</th></tr></thead><tbody>
+        <?php foreach ($employees as $employee): ?><tr><td><?= htmlspecialchars($employee['DisplayName']) ?></td><td><?= htmlspecialchars($employee['Department']) ?></td><td><a href="mailto:<?= htmlspecialchars($employee['Email']) ?>"><?= htmlspecialchars($employee['Email']) ?></a></td></tr><?php endforeach; ?>
+      </tbody></table>
+      <?php else: ?><p class="unavailable">The employee directory is temporarily unavailable. Other intranet resources remain online.</p><?php endif; ?>
+    </section>
     <section id="resources"><h2>Employee resources</h2><div class="grid">
       <article class="card"><h3>Webmail</h3><p>Access ACME email and shared contacts.</p><a href="http://mail.cyberlab.acme.com/">Open webmail</a></article>
       <article class="card"><h3>File services</h3><p>Department shares are available at <code>\\\\file-01\\Public</code>.</p></article>

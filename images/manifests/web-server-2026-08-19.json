@@ -1,8 +1,8 @@
 {
   "artifact": {
     "filename": "web-server.ova",
-    "size_bytes": 2964283392,
-    "sha256": "f8c45d60eab39b244ef6ab37a2c5cd70d67a91753a9c376f34592c57dac89dbc"
+    "size_bytes": 2990227456,
+    "sha256": "60101ad3680cbf2367b76a96703001ab8be2e9de5926d6b899499ddadf5ee5c4"
   },
   "operating_system": {
     "distribution": "Rocky Linux",
@@ -21,16 +21,18 @@
   "software": {
     "apache_httpd": "2.4.62-13.el9_8.5",
     "php": "8.0.30-6.el9_8",
-    "mod_ssl": "2.4.62-13.el9_8.5"
+    "mod_ssl": "2.4.62-13.el9_8.5",
+    "php_odbc": "8.0.30-6.el9_8",
+    "microsoft_odbc_driver": "18.6.2.1-1"
   },
   "source": {
     "base_artifact": "linux-server-base.ova",
-    "repository_commit": "bac00ae65942a94bfa9772be93d6ab748c6fa498",
+    "repository_commit": "ed118b1821ddcaea9bcf30b3d9040806cebbfe1c",
     "esxi": "7.0.3 build-21930508",
     "govc": "0.55.1"
   },
   "build": {
-    "completed_utc": "2026-08-19T20:50:13Z",
+    "completed_utc": "2026-08-19T21:35:26Z",
     "builder_vm": "WEB-01",
     "reference_address": "10.20.20.40",
     "reference_port_group": "Vlan20"
@@ -42,6 +44,9 @@
     "active_directory_dns_verified": true,
     "portal_content_verified": true,
     "health_endpoint_verified": true,
+    "sql_server_connectivity_verified": true,
+    "sql_backed_employee_directory_verified": true,
+    "sql_employee_rows_verified": 3,
     "apache_logs_sanitized": true,
     "php_sessions_sanitized": true,
     "machine_identity_sanitized": true,

@@ -1,0 +1,5 @@
+<?php
+$databaseName = '{{ web_database_name }}';
+$databaseUser = '{{ web_database_user }}';
+$databasePassword = '{{ web_database_password }}';
+$databaseDsn = 'odbc:Driver={ODBC Driver 18 for SQL Server};Server=tcp:{{ web_database_host }},1433;Database={{ web_database_name }};Encrypt=yes;TrustServerCertificate=yes;Connection Timeout=3';

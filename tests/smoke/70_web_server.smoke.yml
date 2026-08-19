@@ -3,6 +3,8 @@
   hosts: web_servers
   gather_facts: false
   become: true
+  vars_files:
+    - ../../roles/web_server/defaults/main.yml
   tasks:
     - name: Verify Apache is active
       ansible.builtin.command: systemctl is-active httpd
@@ -23,6 +25,32 @@
         that:
           - web_health.json.status == 'ok'
           - web_health.json.service == 'cybersim-intranet'
+
+    - name: Read the database health endpoint
+      ansible.builtin.uri:
+        url: http://127.0.0.1/database-health.php
+        return_content: true
+      register: web_database_health
+
+    - name: Assert WEB-01 can query SQL-01
+      ansible.builtin.assert:
+        that:
+          - web_database_health.json.status == 'ok'
+          - web_database_health.json.database == web_database_name
+          - web_database_health.json.employees == 3
+
+    - name: Read the integrated employee directory
+      ansible.builtin.uri:
+        url: http://127.0.0.1/
+        return_content: true
+      register: web_portal
+
+    - name: Assert SQL-backed employee content is rendered
+      ansible.builtin.assert:
+        that:
+          - "'Jordan Smith' in web_portal.content"
+          - "'Morgan Chen' in web_portal.content"
+          - "'Alex Garcia' in web_portal.content"
 
 - name: Verify WEB-01 DNS publication
   hosts: domain_controller

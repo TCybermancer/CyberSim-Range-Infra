@@ -64,8 +64,9 @@ Kerberos keytab while regenerating unique machine and SSH identities.
 `deploy_web_server.yml` installs the ACME Apache/PHP intranet on WEB-01,
 publishes the `intranet` A record, and permits HTTP/HTTPS. The sanitized
 `web-server.ova` was clean-imported on the reference ESXi host and verified
-for regenerated identity, empty logs/session state, portal content, and its
-JSON health endpoint. Its checksum and provenance are under
+for regenerated identity, empty logs/session state, portal content, its JSON
+health endpoint, and live employee-directory queries against SQL-01. Its
+checksum and provenance are under
 `images/manifests/`.
 
 `deploy_sql_server.yml` installs SQL Server 2022 Developer Edition on SQL-01,

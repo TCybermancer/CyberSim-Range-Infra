@@ -3,6 +3,19 @@
   ansible.builtin.hostname:
     name: "{{ web_server_hostname }}"
 
+- name: Install the Microsoft package-signing key
+  ansible.builtin.rpm_key:
+    key: https://packages.microsoft.com/keys/microsoft.asc
+    state: present
+
+- name: Install the Microsoft production repository
+  ansible.builtin.get_url:
+    url: https://packages.microsoft.com/config/rhel/9/prod.repo
+    dest: /etc/yum.repos.d/microsoft-prod.repo
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Install the Apache and PHP runtime
   ansible.builtin.dnf:
     name:
@@ -10,7 +23,34 @@
       - mod_ssl
       - php
       - php-json
+      - php-odbc
+      - msodbcsql18
     state: present
+  environment:
+    ACCEPT_EULA: "Y"
+
+- name: Allow the web service to connect to databases under SELinux
+  ansible.posix.seboolean:
+    name: httpd_can_network_connect_db
+    state: true
+    persistent: true
+
+- name: Create the protected intranet configuration directory
+  ansible.builtin.file:
+    path: /etc/cybersim
+    state: directory
+    owner: root
+    group: apache
+    mode: "0750"
+
+- name: Install the intranet database configuration
+  ansible.builtin.template:
+    src: database.php.j2
+    dest: /etc/cybersim/intranet-database.php
+    owner: root
+    group: apache
+    mode: "0640"
+  notify: Restart Apache
 
 - name: Create the intranet document root
   ansible.builtin.file:
@@ -42,6 +82,25 @@
   ansible.builtin.copy:
     content: "<?php header('Content-Type: application/json'); echo json_encode(['status' => 'ok', 'service' => 'cybersim-intranet']); ?>\n"
     dest: "{{ web_server_document_root }}/health.php"
+    owner: apache
+    group: apache
+    mode: "0644"
+
+- name: Install the database health endpoint
+  ansible.builtin.copy:
+    content: |
+      <?php
+      header('Content-Type: application/json');
+      require '/etc/cybersim/intranet-database.php';
+      try {
+          $db = new PDO($databaseDsn, $databaseUser, $databasePassword, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+          $count = (int)$db->query('SELECT COUNT(*) FROM dbo.Employees')->fetchColumn();
+          echo json_encode(['status' => 'ok', 'database' => $databaseName, 'employees' => $count]);
+      } catch (Throwable $error) {
+          http_response_code(503);
+          echo json_encode(['status' => 'unavailable', 'database' => $databaseName]);
+      }
+    dest: "{{ web_server_document_root }}/database-health.php"
     owner: apache
     group: apache
     mode: "0644"

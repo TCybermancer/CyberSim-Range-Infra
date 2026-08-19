@@ -54,7 +54,8 @@ credentials (domain accounts, API keys) in this repo's configs.
 - `deploy_file_server.yml` + `roles/file_server/` -- join FILE-01 to AD and
   publish authenticated Public and Finance-restricted Samba shares.
 - `deploy_web_server.yml` + `roles/web_server/` -- configure WEB-01 as an
-  Apache/PHP intranet and publish its AD DNS record.
+  Apache/PHP intranet, connect its employee directory to SQL-01, and publish
+  its AD DNS record.
 - `deploy_sql_server.yml` + `roles/sql_server/` -- configure SQL-01 with
   Microsoft SQL Server 2022 and a synthetic ACME application database.
 - `scripts/vmware_guestexec.py` -- runs an arbitrary program inside a
