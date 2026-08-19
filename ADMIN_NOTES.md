@@ -37,10 +37,17 @@ them in an encrypted `group_vars/all/vault.yml`; do not add them to this file.
 - Mail server: `mail.cyberlab.acme.com` (`10.20.20.20/24` on VLAN 20)
 
 `deploy_mail_server.yml` installs Postfix and Dovecot, publishes the `mail` A
-record and the forest-root MX record, and permits SMTP (25), authenticated
-submission (587), IMAP (143), and IMAPS (993). The verified reference
+record and the forest-root MX record, and installs Roundcube at
+`https://mail.cyberlab.acme.com/roundcubemail/`. It permits SMTP (25),
+authenticated submission (587), IMAP (143), IMAPS (993), and HTTPS (443). The verified reference
 deployment accepts `jsmith@cyberlab.acme.com`; its public default is listed
 above and can be overridden through `mail_lab_users`.
+
+The sanitized `mail-server.ova` was reimported on the reference ESXi host,
+booted at temporary address `10.20.20.21`, and verified to have a unique
+machine identity, empty mailbox/database state, working mail authentication,
+and a working Roundcube login page. Its checksum and provenance are recorded
+under `images/manifests/`.
 
 ACME-DC is Windows Server 2012. Current Ansible Windows modules required it to
 be upgraded from PowerShell 3.0 to Windows Management Framework 5.1

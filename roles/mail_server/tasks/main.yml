@@ -12,6 +12,21 @@
       - openssl
     state: present
 
+- name: Enable the Extra Packages for Enterprise Linux repository
+  ansible.builtin.dnf:
+    name: epel-release
+    state: present
+
+- name: Install Roundcube webmail
+  ansible.builtin.dnf:
+    name:
+      - httpd
+      - mod_ssl
+      - php-sqlite3
+      - roundcubemail
+      - sqlite
+    state: present
+
 - name: Install the Postfix configuration
   ansible.builtin.template:
     src: main.cf.j2
@@ -81,3 +96,92 @@
     - smtp-submission
     - imap
     - imaps
+
+- name: Create the Roundcube database directory
+  ansible.builtin.file:
+    path: /var/lib/roundcubemail
+    state: directory
+    owner: apache
+    group: apache
+    mode: "0750"
+
+- name: Initialize the Roundcube SQLite database
+  ansible.builtin.shell:
+    cmd: >-
+      /usr/bin/sqlite3 /var/lib/roundcubemail/roundcube.db
+      < /usr/share/roundcubemail/SQL/sqlite.initial.sql
+    creates: /var/lib/roundcubemail/roundcube.db
+
+- name: Set Roundcube database ownership
+  ansible.builtin.file:
+    path: /var/lib/roundcubemail/roundcube.db
+    owner: apache
+    group: apache
+    mode: "0660"
+
+- name: Install the Roundcube configuration
+  ansible.builtin.template:
+    src: roundcube-config.inc.php.j2
+    dest: /etc/roundcubemail/config.inc.php
+    owner: root
+    group: apache
+    mode: "0640"
+  notify: Restart httpd
+
+- name: Install the Roundcube Apache configuration
+  ansible.builtin.template:
+    src: roundcubemail.conf.j2
+    dest: /etc/httpd/conf.d/roundcubemail.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart httpd
+
+- name: Create the appliance TLS key
+  ansible.builtin.command:
+    cmd: >-
+      /usr/bin/openssl req -x509 -newkey rsa:3072 -nodes -days 3650
+      -subj /CN={{ mail_server_hostname }}
+      -addext subjectAltName=DNS:{{ mail_server_hostname }},IP:{{ mail_server_address }}
+      -keyout /etc/pki/tls/private/cybersim-mail.key
+      -out /etc/pki/tls/certs/cybersim-mail.crt
+    creates: /etc/pki/tls/private/cybersim-mail.key
+  notify: Restart httpd
+
+- name: Secure the appliance TLS key
+  ansible.builtin.file:
+    path: /etc/pki/tls/private/cybersim-mail.key
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Install the HTTPS virtual host
+  ansible.builtin.template:
+    src: mail-ssl.conf.j2
+    dest: /etc/httpd/conf.d/mail-ssl.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart httpd
+
+- name: Allow Apache to reach local mail services under SELinux
+  ansible.posix.seboolean:
+    name: httpd_can_network_connect
+    state: true
+    persistent: true
+
+- name: Enable the web server
+  ansible.builtin.service:
+    name: httpd
+    enabled: true
+    state: started
+
+- name: Permit webmail through the host firewall
+  ansible.posix.firewalld:
+    service: "{{ item }}"
+    permanent: true
+    immediate: true
+    state: enabled
+  loop:
+    - http
+    - https

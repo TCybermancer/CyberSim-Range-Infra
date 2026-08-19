@@ -1,0 +1,21 @@
+<?php
+$config = [];
+$config['db_dsnw'] = 'sqlite:////var/lib/roundcubemail/roundcube.db?mode=0640';
+$config['default_host'] = 'ssl://127.0.0.1';
+$config['default_port'] = 993;
+$config['smtp_server'] = 'tls://127.0.0.1';
+$config['smtp_port'] = 587;
+$config['smtp_user'] = '%u';
+$config['smtp_pass'] = '%p';
+$config['support_url'] = '';
+$config['product_name'] = 'CyberSim Webmail';
+$config['des_key'] = 'CyberSimRoundcubeKey2026';
+$config['plugins'] = ['archive', 'zipdownload'];
+$config['skin'] = 'elastic';
+$config['enable_installer'] = false;
+$config['imap_conn_options'] = [
+  'ssl' => ['verify_peer' => false, 'verify_peer_name' => false],
+];
+$config['smtp_conn_options'] = [
+  'ssl' => ['verify_peer' => false, 'verify_peer_name' => false],
+];

@@ -1,0 +1,59 @@
+{
+  "artifact": {
+    "filename": "mail-server.ova",
+    "size_bytes": 2954356736,
+    "sha256": "ffb4f40c5aa0bf3f38f047df80afd8e0cc22414755005c39dc40a570fdb93e15"
+  },
+  "operating_system": {
+    "distribution": "Rocky Linux",
+    "release": "9.8 (Blue Onyx)",
+    "kernel": "5.14.0-687.39.1.el9_8.x86_64",
+    "architecture": "x86_64"
+  },
+  "virtual_hardware": {
+    "vmx_version": 19,
+    "guest_os_type": "rhel9_64Guest",
+    "cpus": 2,
+    "memory_mb": 2048,
+    "disk_gib": 32,
+    "network_adapter": "vmxnet3"
+  },
+  "software": {
+    "postfix": "3.5.25-3.el9_8",
+    "dovecot": "2.3.16-18.el9_8.1",
+    "roundcubemail": "1.5.15-1.el9",
+    "httpd": "2.4.62-13.el9_8.5",
+    "php": "8.0.30",
+    "database": "SQLite 3.34.1"
+  },
+  "source": {
+    "base_artifact": "linux-server-base.ova",
+    "repository_commit": "9dc268d7b308c078b074e37360365e5f40761147",
+    "esxi": "7.0.3 build-21930508",
+    "govc": "0.55.1"
+  },
+  "build": {
+    "completed_utc": "2026-08-19T20:10:11Z",
+    "builder_vm": "MAIL-01",
+    "reference_address": "10.20.20.20",
+    "reference_port_group": "Vlan20"
+  },
+  "validation": {
+    "selinux": "Enforcing",
+    "services_active": ["postfix", "dovecot", "httpd", "firewalld"],
+    "ports_verified": [25, 143, 443, 587, 993],
+    "roundcube_login_verified": true,
+    "smtp_local_delivery_verified": true,
+    "imap_authentication_verified": true,
+    "active_directory_dns_verified": true,
+    "mail_data_sanitized": true,
+    "roundcube_data_sanitized": true,
+    "machine_identity_sanitized": true,
+    "ssh_host_keys_sanitized": true,
+    "network_identity_sanitized": true,
+    "ovf_manifest_algorithm": "SHA1 (ESXi 7 standalone importer compatibility)",
+    "ova_sha256_verified": true,
+    "ova_reimport_verified": true,
+    "reimported_clone_identity_unique": true
+  }
+}

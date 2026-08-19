@@ -1,0 +1,15 @@
+<VirtualHost *:80>
+    ServerName {{ mail_server_hostname }}
+    Redirect permanent / https://{{ mail_server_hostname }}/roundcubemail/
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName {{ mail_server_hostname }}
+    SSLEngine on
+    SSLCertificateFile /etc/pki/tls/certs/cybersim-mail.crt
+    SSLCertificateKeyFile /etc/pki/tls/private/cybersim-mail.key
+    SSLProtocol -all +TLSv1.2 +TLSv1.3
+    Header always set X-Content-Type-Options nosniff
+    Header always set X-Frame-Options SAMEORIGIN
+    RedirectMatch ^/$ /roundcubemail/
+</VirtualHost>

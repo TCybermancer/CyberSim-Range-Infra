@@ -1,0 +1,72 @@
+---
+- name: Verify MAIL-01 services and local delivery
+  hosts: mail_servers
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Verify the mail and web services are active
+      ansible.builtin.command: "systemctl is-active {{ item }}"
+      changed_when: false
+      loop:
+        - postfix
+        - dovecot
+        - httpd
+
+    - name: Validate the Postfix configuration
+      ansible.builtin.command: postfix check
+      changed_when: false
+
+    - name: Validate the Dovecot configuration
+      ansible.builtin.command: doveconf -n
+      changed_when: false
+
+    - name: Wait for each appliance port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ item }}"
+        timeout: 5
+      loop:
+        - 25
+        - 143
+        - 443
+        - 587
+        - 993
+
+    - name: Verify the Roundcube login page
+      ansible.builtin.uri:
+        url: https://127.0.0.1/roundcubemail/
+        validate_certs: false
+        return_content: true
+        status_code: 200
+      register: roundcube_page
+      changed_when: false
+      failed_when: "'CyberSim Webmail' not in roundcube_page.content"
+
+    - name: Verify the public mailbox credentials
+      ansible.builtin.command: doveadm auth test jsmith changeme
+      register: mail_auth
+      changed_when: false
+      failed_when: "'auth succeeded' not in mail_auth.stdout"
+
+    - name: Verify that INBOX is readable
+      ansible.builtin.command: doveadm mailbox status -u jsmith messages INBOX
+      register: inbox_status
+      changed_when: false
+      failed_when: "'messages=' not in inbox_status.stdout"
+
+- name: Verify MAIL-01 DNS publication
+  hosts: domain_controller
+  gather_facts: false
+  tasks:
+    - name: Resolve the mail address and MX records from ACME-DC
+      ansible.windows.win_powershell:
+        script: |
+          $a = Resolve-DnsName -Server 127.0.0.1 -Name 'mail.{{ domain_name }}' -Type A
+          $mx = Resolve-DnsName -Server 127.0.0.1 -Name '{{ domain_name }}' -Type MX
+          if ($a.IPAddress -notcontains '{{ hostvars[groups['mail_servers'][0]].ansible_host }}') {
+            throw 'MAIL-01 A record is missing or incorrect.'
+          }
+          if ($mx.NameExchange -notcontains 'mail.{{ domain_name }}') {
+            throw 'MAIL-01 MX record is missing or incorrect.'
+          }
+          $Ansible.Changed = $false

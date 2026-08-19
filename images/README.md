@@ -33,3 +33,11 @@ directory.
 OVA files and build caches are ignored. Check in the generated manifest and
 SHA-256 file under `images/manifests/` so an artifact can always be traced back
 to the source commit that produced it.
+
+## Mail appliance
+
+After `deploy_mail_server.yml` and `tests/smoke/50_mail_server.smoke.yml` pass,
+`mail-server/export-from-vm.sh` snapshots MAIL-01, clears mail/user/session
+data, runs the generic identity sanitizer, and exports `mail-server.ova`. It
+then reverts and powers on the reference VM, leaving the snapshot in place
+until a redeployment test confirms that the OVA is usable.

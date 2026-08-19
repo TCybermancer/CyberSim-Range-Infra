@@ -1,0 +1,20 @@
+Alias /roundcubemail /usr/share/roundcubemail
+Alias /webmail /usr/share/roundcubemail
+
+<Directory /usr/share/roundcubemail>
+    Options FollowSymLinks
+    AllowOverride None
+    Require all granted
+</Directory>
+
+<Directory /usr/share/roundcubemail/config>
+    Require all denied
+</Directory>
+
+<Directory /usr/share/roundcubemail/temp>
+    Require all denied
+</Directory>
+
+<Directory /usr/share/roundcubemail/logs>
+    Require all denied
+</Directory>
