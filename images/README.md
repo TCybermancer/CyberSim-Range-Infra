@@ -69,3 +69,12 @@ After `deploy_sql_server.yml` and `tests/smoke/80_sql_server.smoke.yml` pass,
 while retaining the synthetic ACME database, runs the generic identity
 sanitizer, and exports `sql-server.ova`. It restores the live reference VM and
 retains the snapshot until the clean OVA import test passes.
+
+## Syslog appliance
+
+After `deploy_syslog_server.yml` and `tests/smoke/90_syslog_server.smoke.yml`
+pass, `syslog-server/export-from-vm.sh` snapshots LOG-01, removes collected
+events and forwarding queues, runs the generic identity sanitizer, and exports
+the system and dedicated 100 GB log disks as `syslog-server.ova`. The bundled
+TLS key is a public lab bootstrap identity; set `syslog_tls_regenerate=true`
+on the first trusted deployment to rotate it.

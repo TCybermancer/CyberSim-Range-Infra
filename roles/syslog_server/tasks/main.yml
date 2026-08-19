@@ -1,0 +1,153 @@
+---
+- name: Set the syslog-server hostname
+  ansible.builtin.hostname:
+    name: "{{ syslog_server_hostname }}"
+
+- name: Install syslog and TLS dependencies
+  ansible.builtin.dnf:
+    name:
+      - openssl
+      - rsyslog
+      - rsyslog-gnutls
+    state: present
+
+- name: Create an XFS filesystem on the dedicated log disk
+  community.general.filesystem:
+    fstype: xfs
+    dev: "{{ syslog_data_device }}"
+
+- name: Mount the dedicated log disk
+  ansible.posix.mount:
+    path: "{{ syslog_data_path }}"
+    src: "{{ syslog_data_device }}"
+    fstype: xfs
+    opts: defaults,nodev,nosuid
+    state: mounted
+
+- name: Set the remote-log directory permissions
+  ansible.builtin.file:
+    path: "{{ syslog_data_path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Label the remote-log volume for SELinux
+  community.general.sefcontext:
+    target: '{{ syslog_data_path }}(/.*)?'
+    setype: var_log_t
+    state: present
+
+- name: Apply the remote-log SELinux labels
+  ansible.builtin.command: "restorecon -irv {{ syslog_data_path }}"
+  register: syslog_restorecon
+  changed_when: syslog_restorecon.stdout | length > 0
+
+- name: Create the syslog TLS directory
+  ansible.builtin.file:
+    path: /etc/rsyslog.d/tls
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Remove the bootstrap TLS identity when rotation is requested
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/rsyslog.d/tls/log-01.key
+    - /etc/rsyslog.d/tls/log-01.crt
+  when: syslog_tls_regenerate | bool
+  notify: Restart rsyslog
+
+- name: Generate the LOG-01 TLS private key
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - genrsa
+      - -out
+      - /etc/rsyslog.d/tls/log-01.key
+      - "3072"
+    creates: /etc/rsyslog.d/tls/log-01.key
+  notify: Restart rsyslog
+
+- name: Protect the LOG-01 TLS private key
+  ansible.builtin.file:
+    path: /etc/rsyslog.d/tls/log-01.key
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Generate the LOG-01 self-signed certificate
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -new
+      - -x509
+      - -key
+      - /etc/rsyslog.d/tls/log-01.key
+      - -out
+      - /etc/rsyslog.d/tls/log-01.crt
+      - -days
+      - "825"
+      - -subj
+      - /CN=log-01.cyberlab.acme.com
+    creates: /etc/rsyslog.d/tls/log-01.crt
+  notify: Restart rsyslog
+
+- name: Install the remote syslog listener configuration
+  ansible.builtin.template:
+    src: remote-listeners.conf.j2
+    dest: /etc/rsyslog.d/20-remote-listeners.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart rsyslog
+
+- name: Install the optional Wazuh forwarding configuration
+  ansible.builtin.template:
+    src: wazuh-forward.conf.j2
+    dest: /etc/rsyslog.d/60-wazuh-forward.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: syslog_wazuh_forward_enabled | bool
+  notify: Restart rsyslog
+
+- name: Remove Wazuh forwarding until MON-01 is ready
+  ansible.builtin.file:
+    path: /etc/rsyslog.d/60-wazuh-forward.conf
+    state: absent
+  when: not (syslog_wazuh_forward_enabled | bool)
+  notify: Restart rsyslog
+
+- name: Install remote-log rotation policy
+  ansible.builtin.template:
+    src: remote-logs.logrotate.j2
+    dest: /etc/logrotate.d/cybersim-remote-logs
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Validate the rsyslog configuration
+  ansible.builtin.command: rsyslogd -N1
+  changed_when: false
+
+- name: Enable rsyslog
+  ansible.builtin.service:
+    name: rsyslog
+    enabled: true
+    state: started
+
+- name: Permit syslog ingestion through the host firewall
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    immediate: true
+    state: enabled
+  loop:
+    - 514/udp
+    - 514/tcp
+    - "{{ syslog_tls_port }}/tcp"

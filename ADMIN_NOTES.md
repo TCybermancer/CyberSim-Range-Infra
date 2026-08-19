@@ -40,6 +40,9 @@ them in an encrypted `group_vars/all/vault.yml`; do not add them to this file.
 - File server: `file-01.cyberlab.acme.com` (`10.20.20.30/24` on VLAN 20)
 - Web server: `intranet.cyberlab.acme.com` (`10.20.20.40/24` on VLAN 20)
 - SQL server: `sql01.cyberlab.acme.com` (`10.20.20.50/24` on VLAN 20)
+- Monitoring server (planned): `mon-01.cyberlab.acme.com` (`10.30.30.60/24` on VLAN 30)
+- Windows Event Collector (planned): `wec-01.cyberlab.acme.com` (`10.30.30.61/24` on VLAN 30)
+- Syslog server: `log-01.cyberlab.acme.com` (`10.30.30.62/24` on VLAN 30)
 
 `deploy_mail_server.yml` installs Postfix and Dovecot, publishes the `mail` A
 record and the forest-root MX record, and installs Roundcube at
@@ -75,6 +78,13 @@ publishes its DNS record, opens TCP 1433, and creates the synthetic
 and verified for unique identity, automatic SQL startup, and retained synthetic
 database contents. Rotate the public `sa` and `acme_app` passwords after
 deployment outside an isolated training range.
+
+`deploy_syslog_server.yml` configures LOG-01 with UDP/TCP 514, TLS syslog on
+6514, a dedicated 100 GB XFS log volume, 30-day rotation, and source-separated
+storage under `/var/log/remote`. Forwarding to MON-01 remains disabled until
+Wazuh is deployed. The OVA includes a public bootstrap TLS identity; rotate it
+after deployment with `-e syslog_tls_regenerate=true` and then return that
+variable to its default value.
 
 ACME-DC is Windows Server 2012. Current Ansible Windows modules required it to
 be upgraded from PowerShell 3.0 to Windows Management Framework 5.1

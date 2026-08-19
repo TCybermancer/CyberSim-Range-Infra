@@ -1,0 +1,12 @@
+action(
+  type="omfwd"
+  target="{{ syslog_wazuh_host }}"
+  port="{{ syslog_wazuh_port }}"
+  protocol="tcp"
+  template="RSYSLOG_SyslogProtocol23Format"
+  action.resumeRetryCount="-1"
+  queue.type="LinkedList"
+  queue.filename="wazuh-forward"
+  queue.maxDiskSpace="5g"
+  queue.saveOnShutdown="on"
+)

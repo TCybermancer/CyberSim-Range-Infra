@@ -1,0 +1,13 @@
+{{ syslog_data_path }}/*/*.log {
+    daily
+    rotate {{ syslog_retention_days }}
+    missingok
+    notifempty
+    compress
+    delaycompress
+    dateext
+    sharedscripts
+    postrotate
+        /usr/bin/systemctl kill -s HUP rsyslog.service >/dev/null 2>&1 || true
+    endscript
+}

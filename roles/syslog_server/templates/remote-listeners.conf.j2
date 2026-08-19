@@ -1,0 +1,35 @@
+module(load="imudp")
+module(load="imtcp")
+
+$PreserveFQDN on
+
+global(
+  DefaultNetstreamDriver="gtls"
+  DefaultNetstreamDriverCAFile="/etc/rsyslog.d/tls/log-01.crt"
+  DefaultNetstreamDriverCertFile="/etc/rsyslog.d/tls/log-01.crt"
+  DefaultNetstreamDriverKeyFile="/etc/rsyslog.d/tls/log-01.key"
+)
+
+template(name="CyberSimRemotePath" type="string"
+         string="{{ syslog_data_path }}/%HOSTNAME%/%PROGRAMNAME%.log")
+
+ruleset(name="CyberSimRemote") {
+  action(
+    type="omfile"
+    dynaFile="CyberSimRemotePath"
+    createDirs="on"
+    dirCreateMode="0750"
+    fileCreateMode="0640"
+  )
+}
+
+input(type="imudp" port="514" ruleset="CyberSimRemote")
+input(type="imtcp" port="514" ruleset="CyberSimRemote")
+input(
+  type="imtcp"
+  port="{{ syslog_tls_port }}"
+  ruleset="CyberSimRemote"
+  streamDriver.name="gtls"
+  streamDriver.mode="1"
+  streamDriver.authMode="anon"
+)

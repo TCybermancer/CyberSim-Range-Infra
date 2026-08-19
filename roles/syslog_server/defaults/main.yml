@@ -1,0 +1,11 @@
+---
+syslog_server_hostname: log-01.cyberlab.acme.com
+syslog_server_address: 10.30.30.62
+syslog_data_device: /dev/sdb
+syslog_data_path: /var/log/remote
+syslog_retention_days: 30
+syslog_tls_port: 6514
+syslog_tls_regenerate: false
+syslog_wazuh_forward_enabled: false
+syslog_wazuh_host: 10.30.30.60
+syslog_wazuh_port: 5514

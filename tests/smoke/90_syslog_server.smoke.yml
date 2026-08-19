@@ -1,0 +1,59 @@
+---
+- name: Verify LOG-01 ingestion and storage
+  hosts: syslog_servers
+  gather_facts: false
+  become: true
+  vars_files:
+    - ../../roles/syslog_server/defaults/main.yml
+  tasks:
+    - name: Verify rsyslog is active
+      ansible.builtin.command: systemctl is-active rsyslog
+      changed_when: false
+
+    - name: Validate the rsyslog configuration
+      ansible.builtin.command: rsyslogd -N1
+      changed_when: false
+
+    - name: Verify the dedicated log filesystem is mounted
+      ansible.builtin.command: findmnt --noheadings --output SOURCE,FSTYPE {{ syslog_data_path }}
+      register: syslog_mount
+      changed_when: false
+
+    - name: Assert the log filesystem is XFS on the second disk
+      ansible.builtin.assert:
+        that:
+          - "'/dev/sdb xfs' in syslog_mount.stdout"
+
+    - name: Send a TCP syslog canary
+      ansible.builtin.shell: >-
+        logger --tcp --server 127.0.0.1 --port 514
+        --tag cybersim-smoke 'CYBERSIM_TCP_SYSLOG_OK'
+      changed_when: false
+
+    - name: Wait for the TCP canary to be stored
+      ansible.builtin.wait_for:
+        path: "{{ syslog_data_path }}/{{ syslog_server_hostname }}/cybersim-smoke.log"
+        search_regex: CYBERSIM_TCP_SYSLOG_OK
+        timeout: 10
+
+    - name: Verify listener ports
+      ansible.builtin.wait_for:
+        host: "{{ ansible_host }}"
+        port: "{{ item }}"
+        timeout: 10
+      loop:
+        - 514
+        - "{{ syslog_tls_port }}"
+
+- name: Verify LOG-01 DNS publication
+  hosts: domain_controller
+  gather_facts: false
+  tasks:
+    - name: Resolve LOG-01 on ACME-DC
+      ansible.windows.win_powershell:
+        script: |
+          $a = Resolve-DnsName -Server 127.0.0.1 -Name 'log-01.{{ domain_name }}' -Type A
+          if ($a.IPAddress -notcontains '{{ hostvars[groups['syslog_servers'][0]].ansible_host }}') {
+            throw 'The LOG-01 A record is missing or incorrect.'
+          }
+          $Ansible.Changed = $false

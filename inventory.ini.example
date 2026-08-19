@@ -18,6 +18,9 @@ web01 ansible_host=10.20.20.40
 [sql_servers]
 sql01 ansible_host=10.20.20.50
 
+[syslog_servers]
+log01 ansible_host=10.30.30.62
+
 [windows_hosts]
 mkt-wks01 ansible_host=10.99.0.51 ansible_connection=winrm ansible_winrm_transport=ntlm ansible_port=5986
 mkt-wks02 ansible_host=10.99.0.52 ansible_connection=winrm ansible_winrm_transport=ntlm ansible_port=5986
@@ -60,6 +63,12 @@ ansible_become=true
 ansible_become_method=sudo
 
 [sql_servers:vars]
+ansible_user=ansible_svc
+ansible_password="{{ provisioning_password }}"
+ansible_become=true
+ansible_become_method=sudo
+
+[syslog_servers:vars]
 ansible_user=ansible_svc
 ansible_password="{{ provisioning_password }}"
 ansible_become=true

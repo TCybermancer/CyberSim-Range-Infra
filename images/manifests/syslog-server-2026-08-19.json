@@ -1,0 +1,58 @@
+{
+  "artifact": {
+    "filename": "syslog-server.ova",
+    "size_bytes": 2982925312,
+    "sha256": "0207458c8a11d5bebaf0be01cf4299a13ec90965f9449b3405691c9813b1536a"
+  },
+  "operating_system": {
+    "distribution": "Rocky Linux",
+    "release": "9.8 (Blue Onyx)",
+    "kernel": "5.14.0-687.39.1.el9_8.x86_64",
+    "architecture": "x86_64"
+  },
+  "virtual_hardware": {
+    "vmx_version": 19,
+    "guest_os_type": "rhel9_64Guest",
+    "cpus": 2,
+    "memory_mb": 4096,
+    "system_disk_gib": 32,
+    "log_disk_gib": 100,
+    "network_adapter": "vmxnet3"
+  },
+  "software": {
+    "rsyslog": "8.2510.0-2.el9",
+    "rsyslog_gnutls": "8.2510.0-2.el9",
+    "openssl": "3.5.5-6.el9_8"
+  },
+  "source": {
+    "base_artifact": "linux-server-base.ova",
+    "repository_commit": "a12280dc1ac03fc2f17ca597aba3ad879cbdd7df",
+    "esxi": "7.0.3 build-21930508",
+    "govc": "0.55.1"
+  },
+  "build": {
+    "completed_utc": "2026-08-19T21:58:52Z",
+    "builder_vm": "LOG-01",
+    "reference_address": "10.30.30.62",
+    "reference_port_group": "Vlan30"
+  },
+  "validation": {
+    "selinux": "Enforcing",
+    "services_active": ["rsyslog", "firewalld"],
+    "dedicated_xfs_log_volume_verified": true,
+    "udp_514_listener_verified": true,
+    "tcp_514_ingestion_verified": true,
+    "tls_6514_ingestion_verified": true,
+    "active_directory_dns_verified": true,
+    "source_separated_storage_verified": true,
+    "collected_events_sanitized": true,
+    "forwarding_queues_sanitized": true,
+    "machine_identity_sanitized": true,
+    "ssh_host_keys_sanitized": true,
+    "network_identity_sanitized": true,
+    "ovf_manifest_algorithm": "SHA1 (ESXi 7 standalone importer compatibility)",
+    "ova_sha256_verified": true,
+    "ova_reimport_verified": true,
+    "reimported_clone_identity_unique": true
+  }
+}

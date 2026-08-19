@@ -1,0 +1,17 @@
+---
+- name: Configure the CyberSim central syslog server
+  hosts: syslog_servers
+  gather_facts: true
+  roles:
+    - syslog_server
+
+- name: Publish LOG-01 in Active Directory DNS
+  hosts: domain_controller
+  gather_facts: false
+  tasks:
+    - name: Publish the syslog server address
+      community.windows.win_dns_record:
+        name: log-01
+        type: A
+        value: "{{ hostvars[groups['syslog_servers'][0]].ansible_host }}"
+        zone: "{{ domain_name }}"

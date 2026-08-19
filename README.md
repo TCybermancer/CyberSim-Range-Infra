@@ -58,6 +58,9 @@ credentials (domain accounts, API keys) in this repo's configs.
   its AD DNS record.
 - `deploy_sql_server.yml` + `roles/sql_server/` -- configure SQL-01 with
   Microsoft SQL Server 2022 and a synthetic ACME application database.
+- `deploy_syslog_server.yml` + `roles/syslog_server/` -- configure LOG-01 on
+  security VLAN 30 with plaintext/TLS syslog and durable source-separated
+  storage.
 - `scripts/vmware_guestexec.py` -- runs an arbitrary program inside a
   VMware guest over the vSphere/ESXi API (fills a gap `community.vmware`
   doesn't cover).
@@ -110,6 +113,9 @@ ansible-playbook -i inventory.ini deploy_web_server.yml --ask-vault-pass
 
 # Configure SQL-01 and publish it on ACME DNS.
 ansible-playbook -i inventory.ini deploy_sql_server.yml --ask-vault-pass
+
+# Configure the two-disk LOG-01 central syslog appliance.
+ansible-playbook -i inventory.ini deploy_syslog_server.yml --ask-vault-pass
 
 # Provision a puppet identity on a Windows range host (domain-joined by default).
 ansible-playbook -i inventory.ini add_windows_user.yml --ask-vault-pass \
