@@ -1,0 +1,74 @@
+---
+# Stage 4 smoke test -- run any time after add_windows_user.yml
+# (domain_join=true, the default) to confirm the target host actually
+# joined the domain, its computer object landed in OU=Workstations, and
+# the puppet persona's AD user object exists in OU=Puppets.
+#
+# Usage:
+#   ansible-playbook -i inventory.ini tests/smoke/40_domain_join.smoke.yml \
+#     -e "target_user=jsmith domain_name=lab.local" --limit mkt-wks01
+
+- name: Verify the target host actually domain-joined
+  hosts: windows_hosts
+  gather_facts: false
+  tasks:
+    - name: Check domain membership from the host's own perspective
+      ansible.windows.win_shell: |
+        (Get-WmiObject Win32_ComputerSystem).PartOfDomain
+      register: part_of_domain
+      changed_when: false
+
+    - name: Assert the host reports itself domain-joined
+      ansible.builtin.assert:
+        that: "'True' in part_of_domain.stdout"
+        fail_msg: "{{ inventory_hostname }} does not report itself as domain-joined -- add_windows_user.yml's microsoft.ad.membership step may not have completed (note it also triggers a reboot)."
+
+    - name: Confirm the domain name matches what was requested
+      ansible.windows.win_shell: |
+        (Get-WmiObject Win32_ComputerSystem).Domain
+      register: joined_domain
+      changed_when: false
+
+    - name: Assert the joined domain is the expected one
+      ansible.builtin.assert:
+        that: "domain_name | lower in joined_domain.stdout | lower"
+        fail_msg: "{{ inventory_hostname }} is joined to '{{ joined_domain.stdout | trim }}', expected '{{ domain_name }}'."
+
+- name: Verify the computer and user objects landed in the right OUs
+  hosts: domain_controller
+  gather_facts: false
+  vars:
+    domain_dn_computed: "{{ domain_name.split('.') | map('regex_replace', '^(.*)$', 'DC=\\1') | join(',') }}"
+  tasks:
+    - name: Look up the puppet's AD user object in OU=Puppets
+      microsoft.ad.object_info:
+        identity: "CN={{ target_user }},OU=Puppets,OU=CyberSim,{{ domain_dn_computed }}"
+      register: puppet_user
+      failed_when: false
+
+    - name: Assert the puppet's AD user object exists where expected
+      ansible.builtin.assert:
+        that: "puppet_user.objects | default([]) | length == 1"
+        fail_msg: >-
+          No AD user object for '{{ target_user }}' found in
+          OU=Puppets,OU=CyberSim,{{ domain_dn_computed }} -- check that
+          build_enterprise_structure.yml ran first (creates the OU tree)
+          and that add_windows_user.yml's second play (hosts:
+          domain_controller) completed.
+
+    - name: Look up the joined host's computer object in OU=Workstations
+      microsoft.ad.object_info:
+        ldap_filter: "(&(objectClass=computer)(name={{ target_host_netbios | default(target_user) }}*))"
+        search_base: "OU=Workstations,OU=CyberSim,{{ domain_dn_computed }}"
+      register: joined_computer
+      failed_when: false
+
+    - name: Assert a matching computer object exists in OU=Workstations
+      ansible.builtin.assert:
+        that: "joined_computer.objects | default([]) | length >= 1"
+        fail_msg: >-
+          No computer object found under
+          OU=Workstations,OU=CyberSim,{{ domain_dn_computed }} matching
+          '{{ target_host_netbios | default(target_user) }}*'. Pass
+          -e target_host_netbios=<hostname> explicitly if the puppet
+          host's NetBIOS name doesn't share a prefix with target_user.

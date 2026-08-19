@@ -1,0 +1,64 @@
+# CyberSim Range Administration Notes
+
+This repository builds an intentionally vulnerable, isolated cyber range. The
+credentials below are public deployment defaults, not secrets. Change them
+after deployment when the range is shared, routed outside the lab, or retained
+for anything other than repeatable testing.
+
+## Public lab defaults
+
+| Purpose | Username | Default password |
+| --- | --- | --- |
+| Windows OOB provisioning | `svc_provisioning` | `CyberSim-Lab-ChangeMe!` |
+| SQL service account | `CYBERLAB\svc_sql` | `SQLService2012!` |
+| Web service account | `CYBERLAB\svc_web` | `WebService2012!` |
+| Backup service account | `CYBERLAB\svc_backup` | `BackupSvc-ChangeMe!2026` |
+| Reference ACME-DC administrator | `CYBERLAB\Administrator` | `1qaz2wsx!QAZ@WSX` |
+| Reference pfSense lab firewall | `admin` | `pfsense` |
+
+The SQL and web passwords are deliberately stale/weak lab credentials. Their
+accounts are configured for RC4 so a sanctioned red-team exercise can produce
+real Kerberoasting telemetry. The backup account is configured for AES.
+
+Hypervisor credentials are site-specific and are never a project default. Put
+them in an encrypted `group_vars/all/vault.yml`; do not add them to this file.
+
+## Verified reference deployment
+
+- Forest: `cyberlab.acme.com` (`CYBERLAB`)
+- Domain controller: `ACME-DC`
+- In-band DC address: `10.20.20.10/24`, gateway `10.20.20.1`
+- OOB DC address during validation: `192.168.200.101/24`
+- In-band ESXi port group: `Vlan20`
+- OOB ESXi port group: `Vlan200`
+- Inter-VLAN router: `10.20.20.1` on VLAN 20 and `192.168.200.2` on VLAN 200
+- Reference pfSense management address: `192.168.200.1`
+
+ACME-DC is Windows Server 2012. Current Ansible Windows modules required it to
+be upgraded from PowerShell 3.0 to Windows Management Framework 5.1
+(`KB3191565`). Native `ansible.windows.win_ping` was verified after the upgrade.
+
+The dual-homed reference DC needs symmetric OOB routing. During validation, a
+persistent host route sent management replies for `10.20.20.11/32` through
+`192.168.200.2` on the VLAN 200 adapter. Replace that host address with the
+actual Ansible control-node address, or install an appropriate subnet route,
+if the control node changes.
+
+## Verified Active Directory layout
+
+`build_enterprise_structure.yml` was exercised against ACME-DC and verified to
+be idempotent (`changed=0`, `failed=0` on the final repeat run). It creates:
+
+- `OU=CyberSim` with `Tier0-Admins`, `ServiceAccounts`, `Workstations`,
+  `Puppets`, and `Groups` sub-OUs;
+- global security groups `IT-Admins`, `Finance`, and `HR`;
+- `svc_sql` with `MSSQLSvc/sql01.cyberlab.acme.com:1433` and RC4;
+- `svc_web` with `HTTP/intranet.cyberlab.acme.com` and RC4;
+- `svc_backup` with `svc_backup/veeam.cyberlab.acme.com` and AES128/AES256.
+
+## Rotation
+
+Update public defaults in the active encrypted vault before exposing a range.
+The service-account task uses `update_password: on_create`, so changing a vault
+value does not rotate an existing AD account automatically. Rotate an existing
+account directly or temporarily choose an explicit password-update policy.

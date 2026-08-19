@@ -1,0 +1,4 @@
+# Control-node dev/test deps, on top of requirements.txt (runtime deps).
+-r requirements.txt
+pytest>=7.0
+PyYAML>=6.0   # tests/check_var_drift.py parses playbook/role YAML

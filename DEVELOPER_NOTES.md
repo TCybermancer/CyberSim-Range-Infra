@@ -192,11 +192,13 @@ a playbook or task.
 **Verified by hand / real infrastructure:**
 - Forest promotion, DNS finishing, standalone-ESXi template-clone flow --
   built and exercised against a real lab environment.
+- The enterprise OU/group/service-account structure was deployed against the
+  existing `cyberlab.acme.com` forest on Windows Server 2012, directly checked
+  with the Active Directory PowerShell module, and verified idempotent.
 
 **Not yet run against a real DC:**
-- The full enterprise-structure + domain-join flow
-  (`build_enterprise_structure.yml`, `add_windows_user.yml`'s
-  `microsoft.ad.membership` path) -- every `microsoft.ad.*` parameter
+- The workstation domain-join flow (`add_windows_user.yml`'s
+  `microsoft.ad.membership` path) -- every remaining `microsoft.ad.*` parameter
   shape has been checked against the collection's published docs, and
   the underlying logic is unit-tested where it can be (pure Python
   helpers aren't the shape of this repo -- it's Ansible YAML, verified by

@@ -30,14 +30,14 @@
       default: "10.20.20.0/24"
       private: false
 
-    - name: dc_ip
-      prompt: "Static IP for the DC on that network"
-      default: "{{ (inband_network_cidr | ansible.utils.ipaddr('network')).split('.')[0:3] | join('.') }}.2"
+    - name: dc_ip_input
+      prompt: "Static IP for the DC (leave blank to use network address + .2)"
+      default: ""
       private: false
 
-    - name: dc_gateway
-      prompt: "Gateway for that network"
-      default: "{{ (inband_network_cidr | ansible.utils.ipaddr('network')).split('.')[0:3] | join('.') }}.1"
+    - name: dc_gateway_input
+      prompt: "Gateway for that network (leave blank to use network address + .1)"
+      default: ""
       private: false
 
     - name: port_group
@@ -62,6 +62,10 @@
 
   vars:
     dc_vm_name: "{{ dc_hostname }}"
+    dc_ip_default: "{{ (inband_network_cidr | ansible.utils.ipaddr('network')).split('.')[0:3] | join('.') }}.2"
+    dc_gateway_default: "{{ (inband_network_cidr | ansible.utils.ipaddr('network')).split('.')[0:3] | join('.') }}.1"
+    dc_ip: "{{ dc_ip_input | default(dc_ip_default, true) }}"
+    dc_gateway: "{{ dc_gateway_input | default(dc_gateway_default, true) }}"
     inband_port_group: "{{ port_group }}"
     oob_port_group: "{{ oob_port_group_input }}"
     dsrm_password: "{{ dsrm_password_input }}"

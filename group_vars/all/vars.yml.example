@@ -13,6 +13,11 @@ template_guest_user: "{{ vault_template_guest_user }}"
 template_guest_password: "{{ vault_template_guest_password }}"
 dsrm_password: "{{ vault_dsrm_password }}"
 
+# Public lab default for the shared local account Ansible uses to connect
+# to Windows range hosts over OOB WinRM. Override this in vars.yml before
+# deployment if the range is not completely isolated.
+provisioning_password: "CyberSim-Lab-ChangeMe!"
+
 # --- add_windows_user.yml (domain-join) ---
 domain_join_user: "{{ vault_domain_join_user }}"
 domain_join_password: "{{ vault_domain_join_password }}"
@@ -24,7 +29,8 @@ svc_backup_password: "{{ vault_svc_backup_password }}"
 
 # --- Template prep (prepare_dc_template.yml, run once) ---
 source_vm_name: "FileServer"        # existing VM to generalize into a template
-dc_template_name: "dc-template-2012r2"  # name it's marked as after markastemplate
+# Template prep marks source_vm_name as a template in place; it does not rename it.
+dc_template_name: "FileServer"
 
 # --- Per-deployment (build_domain_controller.yml, prompted at runtime) ---
 # oob_port_group: "Tools"           # OOB management network (VLAN 99) -- DHCP

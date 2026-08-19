@@ -1,0 +1,22 @@
+# Real credentials/inventory, derived from the checked-in *.example files.
+# Never commit these -- see group_vars/all/vars.yml.example and
+# inventory.ini.example for the templates.
+group_vars/all/vars.yml
+group_vars/all/vault.yml
+inventory.ini
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Ansible
+*.retry
+collections/
+
+# Test run artifacts (see tests/README.md)
+tests/.smoke-results/

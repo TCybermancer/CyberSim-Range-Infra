@@ -1,0 +1,137 @@
+---
+# Stage 3 smoke test -- run any time after build_enterprise_structure.yml
+# to confirm the OU tree, groups, and Kerberoastable service accounts
+# actually landed the way roles/dc_enterprise_structure's header comment
+# describes. Also doubles as the idempotency check: run
+# build_enterprise_structure.yml a second time, then run this -- nothing
+# here should change, and a second `ansible-playbook
+# build_enterprise_structure.yml` run should report changed=0 (see
+# tests/run_idempotency_check.ps1).
+#
+# The account/group names below intentionally mirror
+# build_enterprise_structure.yml's enterprise_groups/service_accounts
+# lists -- keep them in sync if that playbook's lists change.
+#
+# Usage:
+#   ansible-playbook -i inventory.ini tests/smoke/30_enterprise_structure.smoke.yml \
+#     -e "domain_name=lab.local"
+
+- name: Verify the CyberSim OU/group/service-account structure
+  hosts: domain_controller
+  gather_facts: false
+  vars:
+    domain_dn_computed: "{{ domain_name.split('.') | map('regex_replace', '^(.*)$', 'DC=\\1') | join(',') }}"
+    expected_sub_ous:
+      - Tier0-Admins
+      - ServiceAccounts
+      - Workstations
+      - Puppets
+      - Groups
+    expected_groups:
+      - IT-Admins
+      - Finance
+      - HR
+    expected_service_accounts:
+      - { name: svc_sql, weak: true }
+      - { name: svc_web, weak: true }
+      - { name: svc_backup, weak: false }
+  tasks:
+    - name: Look up the top-level CyberSim OU
+      microsoft.ad.object_info:
+        identity: "OU=CyberSim,{{ domain_dn_computed }}"
+      register: cybersim_ou
+      failed_when: false
+
+    - name: Assert the CyberSim OU exists
+      ansible.builtin.assert:
+        that: "cybersim_ou.objects | default([]) | length == 1"
+        fail_msg: "OU=CyberSim,{{ domain_dn_computed }} not found -- build_enterprise_structure.yml has not been run (successfully) yet."
+
+    - name: Look up each expected sub-OU
+      microsoft.ad.object_info:
+        identity: "OU={{ item }},OU=CyberSim,{{ domain_dn_computed }}"
+      register: sub_ou_check
+      failed_when: false
+      loop: "{{ expected_sub_ous }}"
+      loop_control:
+        label: "{{ item }}"
+
+    - name: Assert every expected sub-OU exists
+      ansible.builtin.assert:
+        that: "item.objects | default([]) | length == 1"
+        fail_msg: "Sub-OU '{{ item.item }}' is missing under OU=CyberSim."
+      loop: "{{ sub_ou_check.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Look up each expected security group
+      microsoft.ad.object_info:
+        identity: "CN={{ item }},OU=Groups,OU=CyberSim,{{ domain_dn_computed }}"
+      register: group_check
+      failed_when: false
+      loop: "{{ expected_groups }}"
+      loop_control:
+        label: "{{ item }}"
+
+    - name: Assert every expected group exists
+      ansible.builtin.assert:
+        that: "item.objects | default([]) | length == 1"
+        fail_msg: "Security group '{{ item.item }}' is missing under OU=Groups."
+      loop: "{{ group_check.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Look up each expected service account with its Kerberoasting-relevant attributes
+      microsoft.ad.object_info:
+        identity: "CN={{ item.name }},OU=ServiceAccounts,OU=CyberSim,{{ domain_dn_computed }}"
+        properties:
+          - servicePrincipalName
+          - msDS-SupportedEncryptionTypes
+      register: svc_account_check
+      failed_when: false
+      no_log: true  # account identity + attributes only, but keep the same caution as the role that creates them
+      loop: "{{ expected_service_accounts }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Assert each service account exists
+      ansible.builtin.assert:
+        that: "item.objects | default([]) | length == 1"
+        fail_msg: "Service account '{{ item.item.name }}' is missing under OU=ServiceAccounts."
+      loop: "{{ svc_account_check.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+
+    - name: Assert each service account has at least one SPN set
+      ansible.builtin.assert:
+        that: "item.objects[0].servicePrincipalName | default([]) | length > 0"
+        fail_msg: "Service account '{{ item.item.name }}' has no servicePrincipalName -- it wouldn't be Kerberoastable."
+      loop: "{{ svc_account_check.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+
+    - name: Assert weak accounts still permit RC4 (msDS-SupportedEncryptionTypes == 4)
+      ansible.builtin.assert:
+        that: "item.objects[0]['msDS-SupportedEncryptionTypes'] | int == 4"
+        fail_msg: >-
+          '{{ item.item.name }}' is supposed to be a deliberately weak
+          (RC4-permitted) account but msDS-SupportedEncryptionTypes is
+          {{ item.objects[0]['msDS-SupportedEncryptionTypes'] }}, not 4
+          -- it would no longer be crackable the way DEVELOPER_NOTES.md
+          describes.
+      loop: "{{ svc_account_check.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      when: item.item.weak
+
+    - name: Assert non-weak accounts are AES-only (msDS-SupportedEncryptionTypes == 24)
+      ansible.builtin.assert:
+        that: "item.objects[0]['msDS-SupportedEncryptionTypes'] | int == 24"
+        fail_msg: >-
+          '{{ item.item.name }}' is supposed to be AES-only but
+          msDS-SupportedEncryptionTypes is
+          {{ item.objects[0]['msDS-SupportedEncryptionTypes'] }}, not 24.
+      loop: "{{ svc_account_check.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      when: not item.item.weak
