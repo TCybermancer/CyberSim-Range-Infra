@@ -1,0 +1,87 @@
+---
+# Stage 2 smoke test -- run any time after roles/dc_ad_forest +
+# roles/dc_dns_config (the second play of build_domain_controller.yml) to
+# confirm forest promotion and DNS finishing actually stuck. Read-only:
+# every task here is a check, none of them change state.
+#
+# Note: domain_name/dns_forwarder_ip/dc_reverse_zone_name aren't persisted
+# anywhere after build_domain_controller.yml runs (they only exist as
+# vars_prompt answers for that one run) -- you have to re-supply them here
+# via -e, same as re-running the build would. Worth fixing upstream:
+# stamping these onto the DC as host facts or an inventory group_vars
+# file the first time would let smoke tests (and re-runs) stop needing
+# them re-typed by hand.
+#
+# Usage:
+#   ansible-playbook -i inventory.ini tests/smoke/20_forest_and_dns.smoke.yml \
+#     -e "domain_name=lab.local dns_forwarder_ip=192.168.200.1 dc_reverse_zone_name=20.20.10.in-addr.arpa"
+
+- name: Verify forest promotion and DNS finishing
+  hosts: domain_controller
+  gather_facts: false
+  tasks:
+    - name: Confirm the AD-integrated forward zone exists
+      ansible.windows.win_shell: |
+        if (-not (Get-DnsServerZone -Name '{{ domain_name }}' -ErrorAction SilentlyContinue)) {
+          Write-Output 'MISSING'
+        } else {
+          Write-Output 'PRESENT'
+        }
+      register: forward_zone_check
+      changed_when: false
+
+    - name: Assert forward zone is present
+      ansible.builtin.assert:
+        that: "'PRESENT' in forward_zone_check.stdout"
+        fail_msg: "AD-integrated forward zone {{ domain_name }} is missing -- forest promotion did not complete cleanly."
+
+    - name: Confirm the reverse lookup zone exists
+      ansible.windows.win_shell: |
+        if (-not (Get-DnsServerZone -Name '{{ dc_reverse_zone_name }}' -ErrorAction SilentlyContinue)) {
+          Write-Output 'MISSING'
+        } else {
+          Write-Output 'PRESENT'
+        }
+      register: reverse_zone_check
+      changed_when: false
+
+    - name: Assert reverse zone is present
+      ansible.builtin.assert:
+        that: "'PRESENT' in reverse_zone_check.stdout"
+        fail_msg: "Reverse lookup zone {{ dc_reverse_zone_name }} is missing -- roles/dc_dns_config did not complete cleanly."
+
+    - name: Confirm the DNS forwarder is set
+      ansible.windows.win_shell: |
+        (Get-DnsServerForwarder).IPAddress.IPAddressToString
+      register: forwarder_check
+      changed_when: false
+
+    - name: Assert the expected forwarder IP is configured
+      ansible.builtin.assert:
+        that: "dns_forwarder_ip in forwarder_check.stdout"
+        fail_msg: "Expected DNS forwarder {{ dns_forwarder_ip }} not found in configured forwarders: {{ forwarder_check.stdout }}"
+
+    - name: Confirm DNS scavenging is enabled
+      ansible.windows.win_shell: |
+        (Get-DnsServerScavenging).ScavengingState
+      register: scavenging_check
+      changed_when: false
+
+    - name: Assert scavenging is enabled
+      ansible.builtin.assert:
+        that: "'True' in scavenging_check.stdout"
+        fail_msg: "DNS scavenging is not enabled -- stale range-host records won't be cleaned up."
+
+    - name: Confirm both NICs are classified Private
+      ansible.windows.win_shell: |
+        (Get-NetConnectionProfile | Where-Object { $_.NetworkCategory -ne 'Private' }).Count
+      register: non_private_nics
+      changed_when: false
+
+    - name: Assert no NIC is left on a non-Private profile
+      ansible.builtin.assert:
+        that: "non_private_nics.stdout | trim == '0'"
+        fail_msg: >-
+          {{ non_private_nics.stdout | trim }} NIC(s) are not on the
+          Private profile -- Public profile would block AD/DNS traffic
+          from clients.

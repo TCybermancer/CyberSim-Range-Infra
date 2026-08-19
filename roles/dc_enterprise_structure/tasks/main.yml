@@ -81,6 +81,9 @@
     name: "{{ item.name }}"
     firstname: "{{ item.name }}"
     password: "{{ item.password }}"
+    # Preserve the deliberately stale lab password on repeat runs and avoid
+    # reporting every otherwise-idempotent run as changed.
+    update_password: on_create
     password_never_expires: true
     path: "OU=ServiceAccounts,OU=CyberSim,{{ domain_dn }}"
     description: "{{ item.description }}"

@@ -54,6 +54,10 @@ credentials (domain accounts, API keys) in this repo's configs.
 See `DEVELOPER_NOTES.md` for the full mechanics, standalone-ESXi quirks,
 and what's still unverified/unbuilt.
 
+See `ADMIN_NOTES.md` for the intentionally public lab credentials, the
+validated ACME reference topology, upgrade prerequisites, routing notes, and
+post-deployment rotation guidance.
+
 ## Setup
 
 ```bash
@@ -65,6 +69,12 @@ ansible-vault encrypt group_vars/all/vault.yml
 cp inventory.ini.example inventory.ini
 # fill in your OOB-network hosts
 ```
+
+The Windows provisioning account uses the documented public lab default
+`CyberSim-Lab-ChangeMe!`. This is intentional for reproducible public lab
+deployments. Change `provisioning_password` in
+`group_vars/all/vars.yml` before use anywhere except a fully isolated
+range, and update the corresponding local account on each Windows host.
 
 ## Usage
 

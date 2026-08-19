@@ -1,0 +1,71 @@
+---
+# Stage 0 smoke test -- run any time after prepare_dc_template.yml to
+# confirm the template is actually in the state build_domain_controller.yml
+# (via roles/dc_provision) expects before you try to clone from it.
+#
+# Usage:
+#   ansible-playbook -i inventory.ini tests/smoke/00_template_prep.smoke.yml
+#
+# KNOWN GAP this test exists to catch: roles/dc_template_prep never
+# renames source_vm_name to dc_template_name -- it marks source_vm_name
+# itself as a template in place (see its tasks/main.yml, "Convert the
+# generalized VM into a template" -- vim-cmd vmsvc/markastemplate against
+# source_vm_name's own vmid, no rename step anywhere). But
+# group_vars/all/vars.yml.example's comment on dc_template_name reads
+# "name it's marked as after markastemplate", implying a rename happens.
+# It doesn't. If source_vm_name != dc_template_name in your vars.yml,
+# roles/dc_provision's `template: "{{ dc_template_name }}"` clone step
+# will fail to find a VM by that name. This test fails fast on that
+# mismatch instead of letting it surface later as an opaque
+# vmware_guest "template not found" error.
+
+- name: Verify the DC template is ready for dc_provision to clone
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Fail fast if source_vm_name and dc_template_name were never reconciled
+      ansible.builtin.fail:
+        msg: >-
+          source_vm_name ('{{ source_vm_name }}') != dc_template_name
+          ('{{ dc_template_name }}') and roles/dc_template_prep does not
+          rename the VM -- build_domain_controller.yml will look for a
+          template named '{{ dc_template_name }}' and won't find one.
+          Either rename the VM on the ESXi host to
+          '{{ dc_template_name }}' (vim-cmd vmsvc/rename), or set
+          dc_template_name: "{{ source_vm_name }}" in
+          group_vars/all/vars.yml if the mismatch was unintentional.
+      when: source_vm_name != dc_template_name
+
+    - name: Resolve dc_template_name's numeric vmid
+      ansible.builtin.shell:
+        cmd: >
+          vim-cmd vmsvc/getallvms | awk -v n="{{ dc_template_name }}" '$2==n {print $1}'
+      register: template_vmid
+      changed_when: false
+      delegate_to: "{{ esxi_ssh_host }}"
+
+    - name: Fail if no VM/template named dc_template_name exists at all
+      ansible.builtin.fail:
+        msg: >-
+          No VM or template named '{{ dc_template_name }}' found on
+          {{ esxi_hostname }}. Has prepare_dc_template.yml been run yet?
+          Check `vim-cmd vmsvc/getallvms` on the ESXi host directly.
+      when: template_vmid.stdout | trim == ""
+
+    - name: Confirm it's flagged as a template (not just powered off)
+      ansible.builtin.command:
+        cmd: "vim-cmd vmsvc/get.summary {{ template_vmid.stdout | trim }}"
+      register: template_summary
+      changed_when: false
+      delegate_to: "{{ esxi_ssh_host }}"
+
+    - name: Assert the template flag is actually set
+      ansible.builtin.assert:
+        that: "'template = true' in template_summary.stdout"
+        fail_msg: >-
+          {{ dc_template_name }} exists but is NOT flagged as a template
+          -- prepare_dc_template.yml's markastemplate step may not have
+          completed (or failed silently). Check `vim-cmd
+          vmsvc/get.summary {{ template_vmid.stdout | trim }}` on the
+          ESXi host directly.
+        success_msg: "{{ dc_template_name }} is confirmed as a template -- safe to run build_domain_controller.yml."

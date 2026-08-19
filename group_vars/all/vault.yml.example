@@ -35,6 +35,6 @@ vault_domain_join_password: "changeme"
 # why. Still real values here, not literally "changeme" in a live range --
 # a red team searching for a genuinely bad password should find one that
 # looks stale/reused, not a placeholder.
-vault_svc_sql_password: "changeme"
-vault_svc_web_password: "changeme"
-vault_svc_backup_password: "changeme"
+vault_svc_sql_password: "SQLService2012!"
+vault_svc_web_password: "WebService2012!"
+vault_svc_backup_password: "BackupSvc-ChangeMe!2026"
