@@ -41,3 +41,11 @@ After `deploy_mail_server.yml` and `tests/smoke/50_mail_server.smoke.yml` pass,
 data, runs the generic identity sanitizer, and exports `mail-server.ova`. It
 then reverts and powers on the reference VM, leaving the snapshot in place
 until a redeployment test confirms that the OVA is usable.
+
+## File appliance
+
+After `deploy_file_server.yml` and `tests/smoke/60_file_server.smoke.yml` pass,
+`file-server/export-from-vm.sh` snapshots FILE-01, clears share content and
+local AD machine secrets, runs the generic identity sanitizer, and exports
+`file-server.ova`. It restores the live reference VM after the export and
+leaves the snapshot until the clean OVA import test passes.

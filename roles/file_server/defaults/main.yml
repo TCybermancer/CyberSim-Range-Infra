@@ -1,0 +1,13 @@
+---
+file_server_hostname: file-01.cyberlab.acme.com
+file_server_netbios_name: FILE-01
+file_server_address: 10.20.20.30
+file_domain: cyberlab.acme.com
+file_realm: CYBERLAB.ACME.COM
+file_workgroup: CYBERLAB
+file_domain_join_user: Administrator
+file_domain_join_password: "{{ dc_admin_password }}"
+file_public_share_path: /srv/samba/public
+file_finance_share_path: /srv/samba/finance
+file_finance_members:
+  - jsmith

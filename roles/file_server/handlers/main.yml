@@ -1,0 +1,8 @@
+---
+- name: Restart Samba services
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: restarted
+  loop:
+    - smb
+    - winbind

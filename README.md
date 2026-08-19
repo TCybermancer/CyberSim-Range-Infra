@@ -51,6 +51,8 @@ credentials (domain accounts, API keys) in this repo's configs.
   standalone ESXi; `images/manifests/` records artifact provenance.
 - `deploy_mail_server.yml` + `roles/mail_server/` -- configure a cloned Linux
   base as MAIL-01 with Postfix/Dovecot and publish its AD DNS A/MX records.
+- `deploy_file_server.yml` + `roles/file_server/` -- join FILE-01 to AD and
+  publish authenticated Public and Finance-restricted Samba shares.
 - `scripts/vmware_guestexec.py` -- runs an arbitrary program inside a
   VMware guest over the vSphere/ESXi API (fills a gap `community.vmware`
   doesn't cover).
@@ -94,6 +96,9 @@ ansible-playbook -i inventory.ini build_enterprise_structure.yml --ask-vault-pas
 
 # Configure MAIL-01 and publish its A/MX records on ACME-DC.
 ansible-playbook -i inventory.ini deploy_mail_server.yml --ask-vault-pass
+
+# Configure the AD-integrated FILE-01 Samba appliance.
+ansible-playbook -i inventory.ini deploy_file_server.yml --ask-vault-pass
 
 # Provision a puppet identity on a Windows range host (domain-joined by default).
 ansible-playbook -i inventory.ini add_windows_user.yml --ask-vault-pass \

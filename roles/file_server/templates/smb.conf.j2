@@ -1,0 +1,42 @@
+[global]
+    workgroup = {{ file_workgroup }}
+    realm = {{ file_realm }}
+    netbios name = {{ file_server_netbios_name }}
+    security = ADS
+    server role = member server
+    kerberos method = secrets and keytab
+
+    idmap config * : backend = tdb
+    idmap config * : range = 10000-19999
+    idmap config {{ file_workgroup }} : backend = rid
+    idmap config {{ file_workgroup }} : range = 20000-999999
+
+    winbind use default domain = yes
+    winbind refresh tickets = yes
+    winbind enum users = no
+    winbind enum groups = no
+    template homedir = /home/%D/%U
+    template shell = /bin/bash
+
+    server min protocol = SMB2
+    client min protocol = SMB2
+    map acl inherit = yes
+    vfs objects = acl_xattr
+
+[Public]
+    path = {{ file_public_share_path }}
+    browseable = yes
+    read only = no
+    guest ok = no
+    create mask = 0660
+    directory mask = 0770
+
+[Finance]
+    path = {{ file_finance_share_path }}
+    browseable = yes
+    read only = no
+    guest ok = no
+    valid users = @"{{ file_workgroup }}\\Finance"
+    force group = "{{ file_workgroup }}\\Finance"
+    create mask = 0660
+    directory mask = 0770

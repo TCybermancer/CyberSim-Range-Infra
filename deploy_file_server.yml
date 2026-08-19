@@ -1,0 +1,23 @@
+---
+- name: Configure the CyberSim file server
+  hosts: file_servers
+  gather_facts: true
+  roles:
+    - file_server
+
+- name: Publish the file server in Active Directory DNS
+  hosts: domain_controller
+  gather_facts: false
+  tasks:
+    - name: Add the Finance puppet identities to the Finance group
+      microsoft.ad.group:
+        identity: Finance
+        members:
+          add: "{{ file_finance_members | default(['jsmith']) }}"
+
+    - name: Publish the file server address
+      community.windows.win_dns_record:
+        name: file-01
+        type: A
+        value: "{{ hostvars[groups['file_servers'][0]].ansible_host }}"
+        zone: "{{ domain_name }}"

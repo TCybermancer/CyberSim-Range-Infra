@@ -55,6 +55,7 @@ ansible-playbook -i inventory.ini tests/smoke/20_forest_and_dns.smoke.yml -e "do
 ansible-playbook -i inventory.ini tests/smoke/30_enterprise_structure.smoke.yml -e "domain_name=lab.local"
 ansible-playbook -i inventory.ini tests/smoke/40_domain_join.smoke.yml -e "target_user=jsmith domain_name=lab.local" --limit mkt-wks01
 ansible-playbook -i inventory.ini tests/smoke/50_mail_server.smoke.yml
+ansible-playbook -i inventory.ini tests/smoke/60_file_server.smoke.yml
 ```
 
 **`00_template_prep.smoke.yml` checks an important invariant before the

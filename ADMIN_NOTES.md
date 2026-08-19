@@ -35,6 +35,7 @@ them in an encrypted `group_vars/all/vault.yml`; do not add them to this file.
 - Inter-VLAN router: `10.20.20.1` on VLAN 20 and `192.168.200.2` on VLAN 200
 - Reference pfSense management address: `192.168.200.1`
 - Mail server: `mail.cyberlab.acme.com` (`10.20.20.20/24` on VLAN 20)
+- File server: `file-01.cyberlab.acme.com` (`10.20.20.30/24` on VLAN 20)
 
 `deploy_mail_server.yml` installs Postfix and Dovecot, publishes the `mail` A
 record and the forest-root MX record, and installs Roundcube at
@@ -48,6 +49,13 @@ booted at temporary address `10.20.20.21`, and verified to have a unique
 machine identity, empty mailbox/database state, working mail authentication,
 and a working Roundcube login page. Its checksum and provenance are recorded
 under `images/manifests/`.
+
+`deploy_file_server.yml` joins FILE-01 to the domain and publishes `Public`
+for authenticated domain users plus a `Finance` share restricted to the
+Finance group. The reference deployment adds `jsmith` to Finance. Its
+sanitized `file-server.ova` was reimported at temporary address
+`10.20.20.31` and verified to contain no share data, machine password, or
+Kerberos keytab while regenerating unique machine and SSH identities.
 
 ACME-DC is Windows Server 2012. Current Ansible Windows modules required it to
 be upgraded from PowerShell 3.0 to Windows Management Framework 5.1

@@ -1,0 +1,57 @@
+{
+  "artifact": {
+    "filename": "file-server.ova",
+    "size_bytes": 2956314112,
+    "sha256": "1b2a2643c3ce3f534a5d78eec97c4721a850b2cb6f1133bbad46ff4689579337"
+  },
+  "operating_system": {
+    "distribution": "Rocky Linux",
+    "release": "9.8 (Blue Onyx)",
+    "kernel": "5.14.0-687.39.1.el9_8.x86_64",
+    "architecture": "x86_64"
+  },
+  "virtual_hardware": {
+    "vmx_version": 19,
+    "guest_os_type": "rhel9_64Guest",
+    "cpus": 2,
+    "memory_mb": 2048,
+    "disk_gib": 32,
+    "network_adapter": "vmxnet3"
+  },
+  "software": {
+    "samba": "4.23.5-10.el9_8",
+    "samba_winbind": "4.23.5-10.el9_8",
+    "krb5_workstation": "1.21.1-10.el9_8"
+  },
+  "source": {
+    "base_artifact": "linux-server-base.ova",
+    "repository_commit": "e376d885c89b677f413c348c6234690786bd45f2",
+    "esxi": "7.0.3 build-21930508",
+    "govc": "0.55.1"
+  },
+  "build": {
+    "completed_utc": "2026-08-19T20:34:42Z",
+    "builder_vm": "FILE-01",
+    "reference_address": "10.20.20.30",
+    "reference_port_group": "Vlan20"
+  },
+  "validation": {
+    "selinux": "Enforcing",
+    "services_active": ["smb", "winbind", "firewalld"],
+    "active_directory_trust_verified": true,
+    "domain_controller_connectivity_verified": true,
+    "active_directory_dns_verified": true,
+    "public_share_verified": true,
+    "finance_share_acl_verified": true,
+    "share_data_sanitized": true,
+    "active_directory_machine_secret_sanitized": true,
+    "kerberos_keytab_sanitized": true,
+    "machine_identity_sanitized": true,
+    "ssh_host_keys_sanitized": true,
+    "network_identity_sanitized": true,
+    "ovf_manifest_algorithm": "SHA1 (ESXi 7 standalone importer compatibility)",
+    "ova_sha256_verified": true,
+    "ova_reimport_verified": true,
+    "reimported_clone_identity_unique": true
+  }
+}

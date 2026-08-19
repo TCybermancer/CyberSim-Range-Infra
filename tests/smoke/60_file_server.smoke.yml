@@ -1,0 +1,70 @@
+---
+- name: Verify FILE-01 Samba and domain integration
+  hosts: file_servers
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Verify Samba services are active
+      ansible.builtin.command: "systemctl is-active {{ item }}"
+      changed_when: false
+      loop:
+        - smb
+        - winbind
+
+    - name: Validate the Samba configuration
+      ansible.builtin.command: testparm -s
+      register: file_testparm
+      changed_when: false
+
+    - name: Verify the Active Directory machine trust
+      ansible.builtin.command: net ads testjoin
+      changed_when: false
+
+    - name: Verify connectivity to an Active Directory domain controller
+      ansible.builtin.command: wbinfo --ping-dc
+      changed_when: false
+
+    - name: Read the share directory attributes
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /srv/samba
+        - /srv/samba/public
+        - /srv/samba/finance
+      register: file_share_stats
+
+    - name: Assert the share ownership and modes
+      ansible.builtin.assert:
+        that:
+          - file_share_stats.results[0].stat.mode == '0755'
+          - file_share_stats.results[1].stat.gr_name == 'domain users'
+          - file_share_stats.results[1].stat.mode == '0770'
+          - file_share_stats.results[2].stat.gr_name == 'finance'
+          - file_share_stats.results[2].stat.mode == '0770'
+
+    - name: Assert the Public and Finance shares are configured
+      ansible.builtin.assert:
+        that:
+          - "'[Public]' in file_testparm.stdout"
+          - "'[Finance]' in file_testparm.stdout"
+
+- name: Verify FILE-01 Active Directory objects
+  hosts: domain_controller
+  gather_facts: false
+  tasks:
+    - name: Verify FILE-01 DNS and Finance membership
+      ansible.windows.win_powershell:
+        script: |
+          $a = Resolve-DnsName -Server 127.0.0.1 -Name 'file-01.{{ domain_name }}' -Type A
+          if ($a.IPAddress -notcontains '{{ hostvars[groups['file_servers'][0]].ansible_host }}') {
+            throw 'FILE-01 A record is missing or incorrect.'
+          }
+          $members = Get-ADGroupMember -Identity Finance | Select-Object -ExpandProperty SamAccountName
+          if ($members -notcontains 'jsmith') {
+            throw 'jsmith is not a member of the Finance group.'
+          }
+          $computer = Get-ADComputer -Identity FILE-01
+          if (-not $computer.Enabled) {
+            throw 'The FILE-01 computer account is missing or disabled.'
+          }
+          $Ansible.Changed = $false
