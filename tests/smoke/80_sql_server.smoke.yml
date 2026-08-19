@@ -1,0 +1,54 @@
+---
+- name: Verify SQL-01 services and synthetic database
+  hosts: sql_servers
+  gather_facts: false
+  become: true
+  vars_files:
+    - ../../roles/sql_server/defaults/main.yml
+  tasks:
+    - name: Verify SQL Server is active
+      ansible.builtin.command: systemctl is-active mssql-server
+      changed_when: false
+
+    - name: Query the ACME database
+      ansible.builtin.command:
+        argv:
+          - /opt/mssql-tools18/bin/sqlcmd
+          - -S
+          - localhost
+          - -U
+          - sa
+          - -P
+          - "{{ sql_server_sa_password }}"
+          - -C
+          - -h
+          - "-1"
+          - -Q
+          - "SET NOCOUNT ON; SELECT COUNT(*) FROM {{ sql_server_database }}.dbo.Employees;"
+      register: sql_employee_count
+      changed_when: false
+      no_log: true
+
+    - name: Assert the synthetic employees exist
+      ansible.builtin.assert:
+        that:
+          - sql_employee_count.stdout | trim == '3'
+
+    - name: Verify SQL Server is listening externally
+      ansible.builtin.wait_for:
+        host: "{{ ansible_host }}"
+        port: 1433
+        timeout: 10
+
+- name: Verify SQL-01 DNS publication
+  hosts: domain_controller
+  gather_facts: false
+  tasks:
+    - name: Resolve SQL-01 on ACME-DC
+      ansible.windows.win_powershell:
+        script: |
+          $a = Resolve-DnsName -Server 127.0.0.1 -Name 'sql01.{{ domain_name }}' -Type A
+          if ($a.IPAddress -notcontains '{{ hostvars[groups['sql_servers'][0]].ansible_host }}') {
+            throw 'The SQL-01 A record is missing or incorrect.'
+          }
+          $Ansible.Changed = $false

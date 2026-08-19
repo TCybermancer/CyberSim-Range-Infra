@@ -11,6 +11,8 @@ for anything other than repeatable testing.
 | --- | --- | --- |
 | Windows OOB provisioning | `svc_provisioning` | `CyberSim-Lab-ChangeMe!` |
 | SQL service account | `CYBERLAB\svc_sql` | `SQLService2012!` |
+| SQL Server administrator | `sa` | `CyberSim-SQL-ChangeMe!` |
+| ACME application SQL login | `acme_app` | `ACME-App-ChangeMe!` |
 | Web service account | `CYBERLAB\svc_web` | `WebService2012!` |
 | Backup service account | `CYBERLAB\svc_backup` | `BackupSvc-ChangeMe!2026` |
 | Reference ACME-DC administrator | `CYBERLAB\Administrator` | `1qaz2wsx!QAZ@WSX` |
@@ -37,6 +39,7 @@ them in an encrypted `group_vars/all/vault.yml`; do not add them to this file.
 - Mail server: `mail.cyberlab.acme.com` (`10.20.20.20/24` on VLAN 20)
 - File server: `file-01.cyberlab.acme.com` (`10.20.20.30/24` on VLAN 20)
 - Web server: `intranet.cyberlab.acme.com` (`10.20.20.40/24` on VLAN 20)
+- SQL server: `sql01.cyberlab.acme.com` (`10.20.20.50/24` on VLAN 20)
 
 `deploy_mail_server.yml` installs Postfix and Dovecot, publishes the `mail` A
 record and the forest-root MX record, and installs Roundcube at
@@ -64,6 +67,13 @@ publishes the `intranet` A record, and permits HTTP/HTTPS. The sanitized
 for regenerated identity, empty logs/session state, portal content, and its
 JSON health endpoint. Its checksum and provenance are under
 `images/manifests/`.
+
+`deploy_sql_server.yml` installs SQL Server 2022 Developer Edition on SQL-01,
+publishes its DNS record, opens TCP 1433, and creates the synthetic
+`ACMEOperations` database. The sanitized `sql-server.ova` was clean-imported
+and verified for unique identity, automatic SQL startup, and retained synthetic
+database contents. Rotate the public `sa` and `acme_app` passwords after
+deployment outside an isolated training range.
 
 ACME-DC is Windows Server 2012. Current Ansible Windows modules required it to
 be upgraded from PowerShell 3.0 to Windows Management Framework 5.1

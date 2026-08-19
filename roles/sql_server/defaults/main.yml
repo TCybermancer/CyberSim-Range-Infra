@@ -1,0 +1,8 @@
+---
+sql_server_hostname: sql01.cyberlab.acme.com
+sql_server_address: 10.20.20.50
+sql_server_sa_password: CyberSim-SQL-ChangeMe!
+sql_server_pid: Developer
+sql_server_database: ACMEOperations
+sql_server_app_login: acme_app
+sql_server_app_password: ACME-App-ChangeMe!

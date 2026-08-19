@@ -1,0 +1,5 @@
+---
+- name: Restart SQL Server
+  ansible.builtin.service:
+    name: mssql-server
+    state: restarted

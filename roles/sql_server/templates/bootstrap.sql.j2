@@ -1,0 +1,39 @@
+SET NOCOUNT ON;
+IF DB_ID(N'{{ sql_server_database }}') IS NULL
+BEGIN
+    CREATE DATABASE [{{ sql_server_database }}];
+    PRINT 'CYBERSIM_DATABASE_CREATED';
+END
+ELSE
+    PRINT 'CYBERSIM_DATABASE_EXISTS';
+GO
+
+USE [{{ sql_server_database }}];
+GO
+
+IF OBJECT_ID(N'dbo.Employees', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Employees (
+        EmployeeId int IDENTITY(1001,1) PRIMARY KEY,
+        UserName nvarchar(64) NOT NULL UNIQUE,
+        DisplayName nvarchar(128) NOT NULL,
+        Department nvarchar(64) NOT NULL,
+        Email nvarchar(128) NOT NULL,
+        IsActive bit NOT NULL DEFAULT 1
+    );
+    INSERT dbo.Employees (UserName, DisplayName, Department, Email) VALUES
+      (N'jsmith', N'Jordan Smith', N'Finance', N'jsmith@cyberlab.acme.com'),
+      (N'mchen', N'Morgan Chen', N'Marketing', N'mchen@cyberlab.acme.com'),
+      (N'agarcia', N'Alex Garcia', N'Information Technology', N'agarcia@cyberlab.acme.com');
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'{{ sql_server_app_login }}')
+    CREATE LOGIN [{{ sql_server_app_login }}] WITH PASSWORD = N'{{ sql_server_app_password }}', CHECK_POLICY = OFF;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'{{ sql_server_app_login }}')
+BEGIN
+    CREATE USER [{{ sql_server_app_login }}] FOR LOGIN [{{ sql_server_app_login }}];
+    ALTER ROLE db_datareader ADD MEMBER [{{ sql_server_app_login }}];
+END
+GO

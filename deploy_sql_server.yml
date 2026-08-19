@@ -1,0 +1,17 @@
+---
+- name: Configure the CyberSim SQL server
+  hosts: sql_servers
+  gather_facts: true
+  roles:
+    - sql_server
+
+- name: Publish SQL-01 in Active Directory DNS
+  hosts: domain_controller
+  gather_facts: false
+  tasks:
+    - name: Publish the SQL server address
+      community.windows.win_dns_record:
+        name: sql01
+        type: A
+        value: "{{ hostvars[groups['sql_servers'][0]].ansible_host }}"
+        zone: "{{ domain_name }}"

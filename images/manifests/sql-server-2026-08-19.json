@@ -1,0 +1,55 @@
+{
+  "artifact": {
+    "filename": "sql-server.ova",
+    "size_bytes": 3623743488,
+    "sha256": "73f6d00437e273c56621b915ccbc4acdeed3b807c94413e4b8c58c18fe580431"
+  },
+  "operating_system": {
+    "distribution": "Rocky Linux",
+    "release": "9.8 (Blue Onyx)",
+    "kernel": "5.14.0-687.39.1.el9_8.x86_64",
+    "architecture": "x86_64"
+  },
+  "virtual_hardware": {
+    "vmx_version": 19,
+    "guest_os_type": "rhel9_64Guest",
+    "cpus": 2,
+    "memory_mb": 4096,
+    "disk_gib": 32,
+    "network_adapter": "vmxnet3"
+  },
+  "software": {
+    "sql_server": "16.0.4265.3-1",
+    "sql_server_edition": "Developer",
+    "mssql_tools": "18.6.2.1-1",
+    "odbc_driver": "18.6.2.1-1"
+  },
+  "source": {
+    "base_artifact": "linux-server-base.ova",
+    "repository_commit": "5045ef6e8f95063c3b48f1216ed8bbb54b3ecb3b",
+    "esxi": "7.0.3 build-21930508",
+    "govc": "0.55.1"
+  },
+  "build": {
+    "completed_utc": "2026-08-19T21:08:53Z",
+    "builder_vm": "SQL-01",
+    "reference_address": "10.20.20.50",
+    "reference_port_group": "Vlan20"
+  },
+  "validation": {
+    "selinux": "Enforcing",
+    "services_active": ["mssql-server", "firewalld"],
+    "tcp_1433_verified": true,
+    "active_directory_dns_verified": true,
+    "acme_database_verified": true,
+    "synthetic_employee_rows_verified": 3,
+    "sql_operational_logs_sanitized": true,
+    "machine_identity_sanitized": true,
+    "ssh_host_keys_sanitized": true,
+    "network_identity_sanitized": true,
+    "ovf_manifest_algorithm": "SHA1 (ESXi 7 standalone importer compatibility)",
+    "ova_sha256_verified": true,
+    "ova_reimport_verified": true,
+    "reimported_clone_identity_unique": true
+  }
+}

@@ -61,3 +61,11 @@ the snapshot until a clean OVA import test passes.
 On hosts that reject flat-disk allocation, import with a `govc import.spec`
 options file whose `DiskProvisioning` value is `thin`. A full memory
 reservation may also be required when that host cannot allocate VM swap files.
+
+## SQL appliance
+
+After `deploy_sql_server.yml` and `tests/smoke/80_sql_server.smoke.yml` pass,
+`sql-server/export-from-vm.sh` snapshots SQL-01, clears SQL operational logs
+while retaining the synthetic ACME database, runs the generic identity
+sanitizer, and exports `sql-server.ova`. It restores the live reference VM and
+retains the snapshot until the clean OVA import test passes.

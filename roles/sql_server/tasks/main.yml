@@ -1,0 +1,112 @@
+---
+- name: Set the SQL-server hostname
+  ansible.builtin.hostname:
+    name: "{{ sql_server_hostname }}"
+
+- name: Install the Microsoft package-signing key
+  ansible.builtin.rpm_key:
+    key: https://packages.microsoft.com/keys/microsoft.asc
+    state: present
+
+- name: Install the SQL Server 2022 repository
+  ansible.builtin.get_url:
+    url: https://packages.microsoft.com/config/rhel/9/mssql-server-2022.repo
+    dest: /etc/yum.repos.d/mssql-server-2022.repo
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the Microsoft production repository
+  ansible.builtin.get_url:
+    url: https://packages.microsoft.com/config/rhel/9/prod.repo
+    dest: /etc/yum.repos.d/microsoft-prod.repo
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Accept the SQL tools license
+  ansible.builtin.debconf:
+    name: mssql-tools18
+    question: ACCEPT_EULA
+    value: "Y"
+    vtype: select
+  when: ansible_os_family == 'Debian'
+
+- name: Install SQL Server and command-line tools
+  ansible.builtin.dnf:
+    name:
+      - mssql-server
+      - mssql-tools18
+      - unixODBC-devel
+    state: present
+  environment:
+    ACCEPT_EULA: "Y"
+
+- name: Check whether SQL Server has been initialized
+  ansible.builtin.stat:
+    path: /var/opt/mssql/.cybersim-configured
+  register: sql_server_initialized
+
+- name: Initialize SQL Server noninteractively
+  ansible.builtin.command: /opt/mssql/bin/mssql-conf -n setup accept-eula
+  environment:
+    MSSQL_PID: "{{ sql_server_pid }}"
+    MSSQL_SA_PASSWORD: "{{ sql_server_sa_password }}"
+  when: not sql_server_initialized.stat.exists
+  no_log: true
+
+- name: Record successful SQL Server initialization
+  ansible.builtin.file:
+    path: /var/opt/mssql/.cybersim-configured
+    state: touch
+    owner: mssql
+    group: mssql
+    mode: "0600"
+    modification_time: preserve
+    access_time: preserve
+  when: not sql_server_initialized.stat.exists
+
+- name: Enable SQL Server
+  ansible.builtin.service:
+    name: mssql-server
+    enabled: true
+    state: started
+
+- name: Wait for SQL Server to accept connections
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 1433
+    timeout: 120
+
+- name: Install the ACME database bootstrap script
+  ansible.builtin.template:
+    src: bootstrap.sql.j2
+    dest: /var/opt/mssql/bootstrap.sql
+    owner: mssql
+    group: mssql
+    mode: "0600"
+
+- name: Build the synthetic ACME application database
+  ansible.builtin.command:
+    argv:
+      - /opt/mssql-tools18/bin/sqlcmd
+      - -S
+      - localhost
+      - -U
+      - sa
+      - -P
+      - "{{ sql_server_sa_password }}"
+      - -C
+      - -b
+      - -i
+      - /var/opt/mssql/bootstrap.sql
+  register: sql_database_bootstrap
+  changed_when: "'CYBERSIM_DATABASE_CREATED' in sql_database_bootstrap.stdout"
+  no_log: true
+
+- name: Permit SQL Server through the host firewall
+  ansible.posix.firewalld:
+    port: 1433/tcp
+    permanent: true
+    immediate: true
+    state: enabled
