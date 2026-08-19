@@ -1,0 +1,17 @@
+---
+wec_subscription_id: CyberSim-Enterprise-Events
+wec_log_max_bytes: 1073741824
+wec_allowed_source_sddl: "O:NSG:NSD:(A;;GA;;;DC)"
+wec_subscription_refresh_seconds: 60
+
+wec_syslog_host: log-01.cyberlab.acme.com
+wec_syslog_port: 6514
+wec_syslog_ca_src: "{{ playbook_dir }}/files/log01-ca.pem"
+
+wec_nxlog_version: 3.2.2329
+wec_nxlog_msi_checksum: sha256:015d546d0b1a31cf10a6dd00d36f5e17503eaf45c164f73b6e578970c08da082
+# NXLog issues short-lived download URLs. Either place the MSI at the local
+# path below or override wec_nxlog_msi_url with a freshly generated URL from
+# https://nxlog.co/downloads.
+wec_nxlog_msi_src: "{{ playbook_dir }}/files/nxlog-ce-{{ wec_nxlog_version }}.msi"
+wec_nxlog_msi_url: ""

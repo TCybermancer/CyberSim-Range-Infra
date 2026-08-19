@@ -1,0 +1,10 @@
+---
+- name: Restart Windows Event Collector
+  ansible.windows.win_service:
+    name: Wecsvc
+    state: restarted
+
+- name: Restart NXLog
+  ansible.windows.win_service:
+    name: nxlog
+    state: restarted

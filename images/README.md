@@ -78,3 +78,19 @@ events and forwarding queues, runs the generic identity sanitizer, and exports
 the system and dedicated 100 GB log disks as `syslog-server.ova`. The bundled
 TLS key is a public lab bootstrap identity; set `syslog_tls_regenerate=true`
 on the first trusted deployment to rotate it.
+
+## Windows Event Collector appliance
+
+WEC-01 is based on the supplied Windows Server 2012 OVA. The source must be
+Sysprep-generalized because its original machine SID matches the reference
+domain. Install WMF 5.1 (`KB3191565`) and NXLog Community Edition before
+sanitizing the image. Remove domain membership, WEC subscriptions, collected
+events, NXLog runtime data, temporary installers, and the datastore-backed
+CD-ROM device before export.
+
+`windows-event-collector/export-from-vm.sh` exports the already sanitized and
+powered-off WEC-01, packages `windows-event-collector.ova`, hashes it, then
+restores the validated reference snapshot. Deploy the OVA on `Vlan30`, boot it
+with DHCP for initial access (`Administrator` / `changeme`), assign its final
+network identity, join it to the domain, and run
+`deploy_windows_event_collector.yml`.

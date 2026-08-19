@@ -1,0 +1,35 @@
+---
+- name: Configure the CyberSim Windows Event Collector
+  hosts: event_collectors
+  gather_facts: false
+  roles:
+    - windows_event_collector
+
+- name: Publish WEC-01 and configure source-initiated forwarding policy
+  hosts: domain_controller
+  gather_facts: false
+  vars:
+    wec_host: "{{ hostvars[groups['event_collectors'][0]] }}"
+    wec_gpo_name: CyberSim-Windows-Event-Forwarding
+  tasks:
+    - name: Publish WEC-01 in AD DNS
+      community.windows.win_dns_record:
+        name: wec-01
+        type: A
+        value: "{{ wec_host.ansible_host }}"
+        zone: "{{ domain_name }}"
+
+    - name: Configure and link the WEF domain policy
+      ansible.windows.win_powershell:
+        script: |
+          Import-Module GroupPolicy
+          $gpo = Get-GPO -Name '{{ wec_gpo_name }}' -ErrorAction SilentlyContinue
+          if (-not $gpo) { $gpo = New-GPO -Name '{{ wec_gpo_name }}' }
+          $manager = 'Server=http://wec-01.{{ domain_name }}:5985/wsman/SubscriptionManager/WEC,Refresh={{ wec_subscription_refresh_seconds | default(60) }}'
+          Set-GPRegistryValue -Name $gpo.DisplayName -Key 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ValueName '1' -Type String -Value $manager
+          Set-GPRegistryValue -Name $gpo.DisplayName -Key 'HKLM\Software\Policies\Microsoft\Windows\WinRM\Service' -ValueName 'AllowAutoConfig' -Type DWord -Value 1
+          Set-GPRegistryValue -Name $gpo.DisplayName -Key 'HKLM\Software\Policies\Microsoft\Windows\WinRM\Service' -ValueName 'IPv4Filter' -Type String -Value '*'
+          $target = 'DC={{ domain_name.split('.') | join(',DC=') }}'
+          $linked = (Get-GPInheritance -Target $target).GpoLinks | Where-Object DisplayName -eq $gpo.DisplayName
+          if (-not $linked) { New-GPLink -Name $gpo.DisplayName -Target $target -LinkEnabled Yes | Out-Null }
+          $Ansible.Changed = $true

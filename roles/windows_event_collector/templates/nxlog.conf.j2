@@ -1,0 +1,36 @@
+define ROOT C:\Program Files\nxlog
+define CERTDIR %ROOT%\cert
+define LOGDIR %ROOT%\data
+define LOGFILE %LOGDIR%\nxlog.log
+
+Moduledir %ROOT%\modules
+CacheDir %ROOT%\data
+Pidfile %ROOT%\data\nxlog.pid
+SpoolDir %ROOT%\data
+LogFile %LOGFILE%
+LogLevel INFO
+
+<Extension syslog>
+    Module xm_syslog
+</Extension>
+<Extension json>
+    Module xm_json
+</Extension>
+<Input forwarded_events>
+    Module im_msvistalog
+    <QueryXML>
+        <QueryList><Query Id="0"><Select Path="ForwardedEvents">*</Select></Query></QueryList>
+    </QueryXML>
+    Exec $Message = to_json();
+</Input>
+<Output log01_tls>
+    Module om_ssl
+    Host {{ wec_syslog_host }}
+    Port {{ wec_syslog_port }}
+    CAFile %CERTDIR%\log01-ca.pem
+    AllowUntrusted FALSE
+    Exec to_syslog_ietf();
+</Output>
+<Route wec_to_log01>
+    Path forwarded_events => log01_tls
+</Route>

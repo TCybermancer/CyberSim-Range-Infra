@@ -1,0 +1,45 @@
+{
+  "artifact": "images/output/windows-event-collector/windows-event-collector.ova",
+  "artifact_sha256": "b981af652a26277b4dd412a23b84c971592cea35f1216988c5995548b8204b06",
+  "built_at": "2026-08-19",
+  "source": "datastore1/Exploitable VMs/Exploitable Windows Server 2012 x64.ova",
+  "operating_system": "Microsoft Windows Server 2012 x64 (6.2.9200)",
+  "virtual_hardware": {
+    "cpu_count": 2,
+    "memory_mb": 4096,
+    "disk_count": 1,
+    "network": "Vlan30"
+  },
+  "installed_dependencies": {
+    "windows_management_framework": "5.1.14409.1005 (KB3191565)",
+    "nxlog_community_edition": "3.2.2329",
+    "vmware_tools": "installed"
+  },
+  "sanitization": {
+    "domain_removed": true,
+    "windows_event_forwarding_subscription_removed": true,
+    "forwarded_events_cleared": true,
+    "nxlog_runtime_state_cleared": true,
+    "temporary_installers_removed": true,
+    "sysprep_generalized": true,
+    "first_boot_mode": "OOBE unattended",
+    "bootstrap_accounts": ["Administrator", "exploitable"],
+    "bootstrap_password": "changeme"
+  },
+  "reference_deployment": {
+    "hostname": "WEC-01",
+    "ipv4": "10.30.30.61/24",
+    "gateway": "10.30.30.1",
+    "dns": "10.20.20.10",
+    "domain": "cyberlab.acme.com",
+    "syslog_tls_destination": "log-01.cyberlab.acme.com:6514"
+  },
+  "validation": {
+    "role_idempotency": "passed",
+    "live_smoke_test": "passed",
+    "wef_source_status": "active",
+    "tls_syslog_connection": "passed",
+    "end_to_end_marker_path": "/var/log/remote/WEC-01.cyberlab.acme.com/CyberSim-WEF-Test.log",
+    "clean_import": "passed: WORKGROUP, unique MachineGuid, PowerShell 5.1, NXLog 3.2.2329, zero subscriptions, zero ForwardedEvents"
+  }
+}

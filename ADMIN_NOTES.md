@@ -41,7 +41,7 @@ them in an encrypted `group_vars/all/vault.yml`; do not add them to this file.
 - Web server: `intranet.cyberlab.acme.com` (`10.20.20.40/24` on VLAN 20)
 - SQL server: `sql01.cyberlab.acme.com` (`10.20.20.50/24` on VLAN 20)
 - Monitoring server (planned): `mon-01.cyberlab.acme.com` (`10.30.30.60/24` on VLAN 30)
-- Windows Event Collector (planned): `wec-01.cyberlab.acme.com` (`10.30.30.61/24` on VLAN 30)
+- Windows Event Collector: `wec-01.cyberlab.acme.com` (`10.30.30.61/24` on VLAN 30)
 - Syslog server: `log-01.cyberlab.acme.com` (`10.30.30.62/24` on VLAN 30)
 
 `deploy_mail_server.yml` installs Postfix and Dovecot, publishes the `mail` A
@@ -85,6 +85,22 @@ storage under `/var/log/remote`. Forwarding to MON-01 remains disabled until
 Wazuh is deployed. The OVA includes a public bootstrap TLS identity; rotate it
 after deployment with `-e syslog_tls_regenerate=true` and then return that
 variable to its default value.
+
+`deploy_windows_event_collector.yml` configures native source-initiated
+Windows Event Forwarding on WEC-01. The linked
+`CyberSim-Windows-Event-Forwarding` domain GPO enrolls domain computers at a
+60-second refresh interval. WEC-01 collects selected Security, System,
+Application, PowerShell, Defender, and Task Scheduler events, then NXLog
+Community Edition forwards `ForwardedEvents` as JSON-bearing RFC 5424 syslog
+over TLS to LOG-01 on TCP 6514. This is network log collection only; no Wazuh
+endpoint agent or endpoint detection policy is installed.
+
+The reference WEC-01 was built from the Windows Server 2012 OVA. That source
+image shared the domain SID and had to be run through Sysprep `/generalize`
+before joining `cyberlab.acme.com`. Its local bootstrap accounts are
+`Administrator` and `exploitable`, both with the changeable lab password
+`changeme`. The clean OVA export workflow is under
+`images/windows-event-collector/`.
 
 ACME-DC is Windows Server 2012. Current Ansible Windows modules required it to
 be upgraded from PowerShell 3.0 to Windows Management Framework 5.1

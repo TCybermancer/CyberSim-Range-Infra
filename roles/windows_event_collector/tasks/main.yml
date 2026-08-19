@@ -1,0 +1,111 @@
+---
+- name: Ensure firewall dependencies are enabled
+  ansible.windows.win_service:
+    name: "{{ item }}"
+    start_mode: auto
+    state: started
+  loop:
+    - BFE
+    - MpsSvc
+
+- name: Configure the native Windows Event Collector service
+  ansible.windows.win_command: wecutil qc /q
+  changed_when: false
+
+- name: Set ForwardedEvents maximum size
+  ansible.windows.win_command: "wevtutil sl ForwardedEvents /ms:{{ wec_log_max_bytes }}"
+  changed_when: false
+
+- name: Stage WEC subscription definition
+  ansible.windows.win_template:
+    src: subscription.xml.j2
+    dest: C:\Windows\Temp\cybersim-wec-subscription.xml
+  register: wec_subscription_file
+
+- name: Read existing subscription
+  ansible.windows.win_command: "wecutil gs {{ wec_subscription_id }}"
+  register: wec_existing_subscription
+  failed_when: false
+  changed_when: false
+
+- name: Replace changed subscription
+  ansible.windows.win_command: "wecutil ds {{ wec_subscription_id }}"
+  when:
+    - wec_subscription_file.changed
+    - wec_existing_subscription.rc == 0
+  changed_when: true
+
+- name: Create WEC subscription
+  ansible.windows.win_command: wecutil cs C:\Windows\Temp\cybersim-wec-subscription.xml
+  when: wec_subscription_file.changed or wec_existing_subscription.rc != 0
+  notify: Restart Windows Event Collector
+
+- name: Detect NXLog
+  ansible.windows.win_service_info:
+    name: nxlog
+  register: wec_nxlog_service
+
+- name: Check for controller-side NXLog package
+  ansible.builtin.stat:
+    path: "{{ wec_nxlog_msi_src }}"
+  delegate_to: localhost
+  register: wec_nxlog_local_msi
+  when: not wec_nxlog_service.exists
+
+- name: Require an NXLog installation source
+  ansible.builtin.assert:
+    that: wec_nxlog_local_msi.stat.exists or wec_nxlog_msi_url | length > 0
+    fail_msg: >-
+      Download nxlog-ce-{{ wec_nxlog_version }}.msi from https://nxlog.co/downloads
+      into {{ wec_nxlog_msi_src }}, or set wec_nxlog_msi_url.
+  when: not wec_nxlog_service.exists
+
+- name: Copy NXLog installer from controller
+  ansible.windows.win_copy:
+    src: "{{ wec_nxlog_msi_src }}"
+    dest: C:\Windows\Temp\nxlog-ce.msi
+  when:
+    - not wec_nxlog_service.exists
+    - wec_nxlog_local_msi.stat.exists
+
+- name: Download NXLog installer
+  ansible.windows.win_get_url:
+    url: "{{ wec_nxlog_msi_url }}"
+    dest: C:\Windows\Temp\nxlog-ce.msi
+    checksum: "{{ wec_nxlog_msi_checksum }}"
+  when:
+    - not wec_nxlog_service.exists
+    - not wec_nxlog_local_msi.stat.exists
+
+- name: Install NXLog Community Edition
+  ansible.windows.win_package:
+    path: C:\Windows\Temp\nxlog-ce.msi
+    state: present
+    arguments: /qn /norestart
+  when: not wec_nxlog_service.exists
+
+- name: Create NXLog certificate directory
+  ansible.windows.win_file:
+    path: C:\Program Files\nxlog\cert
+    state: directory
+
+- name: Install LOG-01 trust certificate
+  ansible.windows.win_copy:
+    src: "{{ wec_syslog_ca_src }}"
+    dest: C:\Program Files\nxlog\cert\log01-ca.pem
+  notify: Restart NXLog
+
+- name: Configure ForwardedEvents TLS forwarding
+  ansible.windows.win_template:
+    src: nxlog.conf.j2
+    dest: C:\Program Files\nxlog\conf\nxlog.conf
+  notify: Restart NXLog
+
+- name: Ensure collector and forwarder services are running
+  ansible.windows.win_service:
+    name: "{{ item }}"
+    start_mode: auto
+    state: started
+  loop:
+    - Wecsvc
+    - nxlog
