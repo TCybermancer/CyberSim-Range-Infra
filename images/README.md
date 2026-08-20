@@ -94,3 +94,12 @@ restores the validated reference snapshot. Deploy the OVA on `Vlan30`, boot it
 with DHCP for initial access (`Administrator` / `changeme`), assign its final
 network identity, join it to the domain, and run
 `deploy_windows_event_collector.yml`.
+
+## Monitoring appliance
+
+MON-01 combines network-only Wazuh ingestion with a Snort 3 sensor. Attach its
+first VMXNET3 adapter to `Vlan30` and its second adapter to the promiscuous
+`Sensor-Vlan30` port group. After the monitoring smoke test passes,
+`monitoring-server/export-from-vm.sh` removes collected Wazuh/Snort telemetry,
+clears machine and network identity, exports both disks, and restores the live
+reference VM from its pre-export snapshot.

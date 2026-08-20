@@ -1,0 +1,185 @@
+---
+- name: Enable the Rocky Linux CRB repository
+  ansible.builtin.command: dnf config-manager --set-enabled crb
+  changed_when: false
+
+- name: Install EPEL for Snort build dependencies
+  ansible.builtin.dnf:
+    name: epel-release
+    state: present
+
+- name: Install Snort build dependencies
+  ansible.builtin.dnf:
+    name:
+      - autoconf
+      - automake
+      - bison
+      - cmake
+      - flex
+      - gcc
+      - gcc-c++
+      - hwloc-devel
+      - libdnet-devel
+      - libpcap-devel
+      - libtool
+      - libunwind-devel
+      - luajit-devel
+      - make
+      - openssl-devel
+      - pcre-devel
+      - pcre2-devel
+      - pkgconf-pkg-config
+      - xz-devel
+      - zlib-devel
+    state: present
+
+- name: Configure the passive Snort sensor interface without an IP address
+  community.general.nmcli:
+    conn_name: snort-sensor
+    ifname: "{{ snort_sensor_interface }}"
+    type: ethernet
+    method4: disabled
+    method6: disabled
+    autoconnect: true
+    state: present
+
+- name: Create the Snort source-build directory
+  ansible.builtin.file:
+    path: /usr/local/src/snort-build
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Build and install pinned LibDAQ
+  ansible.builtin.shell: |
+    set -euo pipefail
+    cd /usr/local/src/snort-build
+    curl -fsSL -o libdaq-{{ snort_libdaq_version }}.tar.gz \
+      https://github.com/snort3/libdaq/archive/refs/tags/v{{ snort_libdaq_version }}.tar.gz
+    rm -rf libdaq-{{ snort_libdaq_version }}
+    tar -xzf libdaq-{{ snort_libdaq_version }}.tar.gz
+    cd libdaq-{{ snort_libdaq_version }}
+    ./bootstrap
+    ./configure --prefix=/usr/local
+    make -j "$(nproc)"
+    make install
+    touch /usr/local/src/snort-build/.libdaq-{{ snort_libdaq_version }}-installed
+  args:
+    executable: /bin/bash
+    creates: "/usr/local/src/snort-build/.libdaq-{{ snort_libdaq_version }}-installed"
+
+- name: Build and install pinned Snort 3
+  ansible.builtin.shell: |
+    set -euo pipefail
+    cd /usr/local/src/snort-build
+    curl -fsSL -o snort3-{{ snort_version }}.tar.gz \
+      https://github.com/snort3/snort3/archive/refs/tags/{{ snort_version }}.tar.gz
+    rm -rf snort3-{{ snort_version }}
+    tar -xzf snort3-{{ snort_version }}.tar.gz
+    cd snort3-{{ snort_version }}
+    PKG_CONFIG_PATH=/usr/local/lib/pkgconfig ./configure_cmake.sh \
+      --prefix=/usr/local \
+      --with-daq-includes=/usr/local/include \
+      --with-daq-libraries=/usr/local/lib
+    make -C build -j "$(nproc)"
+    make -C build install
+    touch /usr/local/src/snort-build/.snort-{{ snort_version }}-installed
+  args:
+    executable: /bin/bash
+    creates: "/usr/local/src/snort-build/.snort-{{ snort_version }}-installed"
+
+- name: Register Snort shared-library paths
+  ansible.builtin.copy:
+    dest: /etc/ld.so.conf.d/snort3.conf
+    content: |
+      /usr/local/lib
+      /usr/local/lib64
+    owner: root
+    group: root
+    mode: "0644"
+  register: snort_ld_config
+
+- name: Refresh shared-library bindings
+  ansible.builtin.command: ldconfig
+  when: snort_ld_config.changed
+
+- name: Create Snort configuration and log directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/snort/rules
+    - /var/log/snort
+
+- name: Download Snort community rules
+  ansible.builtin.command:
+    argv:
+      - curl
+      - -fsSL
+      - -o
+      - /usr/local/src/snort-build/snort3-community-rules.tar.gz
+      - "{{ snort_community_rules_url }}"
+  args:
+    creates: /usr/local/src/snort-build/snort3-community-rules.tar.gz
+
+- name: Install Snort community rules
+  ansible.builtin.shell: |
+    set -euo pipefail
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    tar -xzf /usr/local/src/snort-build/snort3-community-rules.tar.gz -C "$work"
+    install -m 0644 "$work"/snort3-community-rules/snort3-community.rules \
+      /etc/snort/rules/community.rules
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Install the CyberSim Snort configuration
+  ansible.builtin.template:
+    src: snort.lua.j2
+    dest: /etc/snort/snort.lua
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Snort
+
+- name: Install the Snort systemd service
+  ansible.builtin.template:
+    src: snort.service.j2
+    dest: /etc/systemd/system/snort.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart Snort
+
+- name: Add Snort JSON network alerts to Wazuh
+  ansible.builtin.blockinfile:
+    path: /var/ossec/etc/ossec.conf
+    marker: "<!-- {mark} CYBERSIM SNORT NETWORK INGESTION -->"
+    insertafter: EOF
+    block: |
+      <ossec_config>
+        <localfile>
+          <log_format>json</log_format>
+          <location>/var/log/snort/alert_json.txt</location>
+        </localfile>
+      </ossec_config>
+  notify: Restart Wazuh manager
+
+- name: Validate the Snort configuration
+  ansible.builtin.command: >-
+    /usr/local/bin/snort -T -q -c /etc/snort/snort.lua
+    --daq-dir /usr/local/lib/daq
+  changed_when: false
+
+- name: Enable and start Snort
+  ansible.builtin.service:
+    name: snort
+    enabled: true
+    state: started

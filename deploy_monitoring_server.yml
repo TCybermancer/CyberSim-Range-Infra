@@ -1,0 +1,17 @@
+---
+- name: Configure the CyberSim network monitoring server
+  hosts: monitoring_servers
+  gather_facts: true
+  roles:
+    - monitoring_server
+
+- name: Publish MON-01 in Active Directory DNS
+  hosts: domain_controller
+  gather_facts: false
+  tasks:
+    - name: Publish the monitoring server address
+      community.windows.win_dns_record:
+        name: mon-01
+        type: A
+        value: "{{ hostvars[groups['monitoring_servers'][0]].ansible_host }}"
+        zone: "{{ domain_name }}"

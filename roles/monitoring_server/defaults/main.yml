@@ -1,0 +1,15 @@
+---
+monitoring_server_hostname: mon-01.cyberlab.acme.com
+monitoring_server_address: 10.30.30.60
+monitoring_data_device: /dev/sdb
+monitoring_data_path: /var/lib/wazuh-indexer
+wazuh_version: 4.14.7
+wazuh_installer_url: "https://packages.wazuh.com/4.14/wazuh-install.sh"
+wazuh_syslog_port: 5514
+wazuh_syslog_source: 10.30.30.62
+# Public isolated-lab default. Wazuh accepts . * + ? - as password symbols.
+wazuh_admin_password: CyberSim-Wazuh-ChangeMe1-
+snort_version: 3.12.2.0
+snort_libdaq_version: 3.0.27
+snort_sensor_interface: ens192
+snort_community_rules_url: https://www.snort.org/downloads/community/snort3-community-rules.tar.gz

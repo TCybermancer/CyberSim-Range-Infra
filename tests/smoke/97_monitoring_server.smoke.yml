@@ -1,0 +1,96 @@
+---
+- name: Generate a network-security canary through LOG-01
+  hosts: syslog_servers
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Emit a failed SSH login canary
+      ansible.builtin.command:
+        argv:
+          - logger
+          - -p
+          - authpriv.warning
+          - -t
+          - sshd
+          - Failed password for invalid user CYBERSIM_WAZUH_SMOKE from 10.30.30.99 port 44444 ssh2
+      changed_when: false
+
+    - name: Send traffic through the Snort sensor port group
+      ansible.builtin.command:
+        argv:
+          - ping
+          - -c
+          - "2"
+          - -W
+          - "1"
+          - "{{ hostvars[groups['monitoring_servers'][0]].ansible_host }}"
+      changed_when: false
+
+- name: Verify MON-01 network-only Wazuh ingestion
+  hosts: monitoring_servers
+  gather_facts: false
+  become: true
+  vars_files:
+    - ../../roles/monitoring_server/defaults/main.yml
+  tasks:
+    - name: Verify all Wazuh services are active
+      ansible.builtin.command: "systemctl is-active {{ item }}"
+      loop:
+        - wazuh-indexer
+        - wazuh-manager
+        - filebeat
+        - wazuh-dashboard
+      changed_when: false
+
+    - name: Verify the dedicated indexer filesystem
+      ansible.builtin.command: "findmnt --noheadings --output SOURCE,FSTYPE {{ monitoring_data_path }}"
+      register: monitoring_mount
+      changed_when: false
+
+    - name: Assert that the second disk hosts the indexer data
+      ansible.builtin.assert:
+        that:
+          - "'/dev/sdb xfs' in monitoring_mount.stdout"
+
+    - name: Wait for Wazuh to classify the LOG-01 canary
+      ansible.builtin.wait_for:
+        path: /var/ossec/logs/alerts/alerts.json
+        search_regex: CYBERSIM_WAZUH_SMOKE
+        timeout: 20
+
+    - name: Verify endpoint enrollment is disabled
+      ansible.builtin.command: grep -A2 '<auth>' /var/ossec/etc/ossec.conf
+      register: monitoring_auth_config
+      changed_when: false
+
+    - name: Assert endpoint enrollment remains disabled
+      ansible.builtin.assert:
+        that:
+          - "'<disabled>yes</disabled>' in monitoring_auth_config.stdout"
+
+    - name: Verify the dashboard answers over HTTPS
+      ansible.builtin.uri:
+        url: https://127.0.0.1/
+        validate_certs: false
+        follow_redirects: none
+        status_code: 302
+
+    - name: Verify Snort is active
+      ansible.builtin.command: systemctl is-active snort
+      changed_when: false
+
+    - name: Verify the sensor interface has no IP address
+      ansible.builtin.command: "ip -brief address show {{ snort_sensor_interface }}"
+      register: snort_sensor_address
+      changed_when: false
+
+    - name: Assert the sensor interface is passive
+      ansible.builtin.assert:
+        that:
+          - "'10.' not in snort_sensor_address.stdout"
+
+    - name: Verify Wazuh archived the Snort canary
+      ansible.builtin.command: >-
+        grep -F 'CYBERSIM ICMP sensor canary'
+        /var/ossec/logs/archives/archives.json
+      changed_when: false

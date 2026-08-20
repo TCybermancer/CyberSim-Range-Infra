@@ -3,7 +3,7 @@ action(
   target="{{ syslog_wazuh_host }}"
   port="{{ syslog_wazuh_port }}"
   protocol="tcp"
-  template="RSYSLOG_SyslogProtocol23Format"
+  template="RSYSLOG_TraditionalForwardFormat"
   action.resumeRetryCount="-1"
   queue.type="LinkedList"
   queue.filename="wazuh-forward"

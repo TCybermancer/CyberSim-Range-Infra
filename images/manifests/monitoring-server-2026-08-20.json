@@ -1,0 +1,68 @@
+{
+  "artifact": {
+    "filename": "monitoring-server.ova",
+    "size_bytes": 8032861184,
+    "sha256": "51bdd6441cc3ebbc3839e8190c61db05241023e045a68abc282dfdf2d671bfc1"
+  },
+  "operating_system": {
+    "distribution": "Rocky Linux",
+    "release": "9.8 (Blue Onyx)",
+    "kernel": "5.14.0-687.39.1.el9_8.x86_64",
+    "architecture": "x86_64"
+  },
+  "virtual_hardware": {
+    "vmx_version": 19,
+    "guest_os_type": "rhel9_64Guest",
+    "cpus": 4,
+    "memory_mb": 8192,
+    "system_disk_gib": 64,
+    "indexer_disk_gib": 200,
+    "network_adapters": [
+      {"type": "vmxnet3", "port_group": "Vlan30", "purpose": "management and log ingestion"},
+      {"type": "vmxnet3", "port_group": "Sensor-Vlan30", "purpose": "passive promiscuous Snort capture"}
+    ]
+  },
+  "software": {
+    "wazuh_indexer": "4.14.7-1",
+    "wazuh_manager": "4.14.7-1",
+    "wazuh_dashboard": "4.14.7-1",
+    "filebeat": "7.10.2-2",
+    "snort": "3.12.2.0",
+    "libdaq": "3.0.27"
+  },
+  "source": {
+    "base_artifact": "linux-server-base.ova",
+    "repository_commit": "d0c1276e03220b465ab25072c4382be4f11dee4a",
+    "esxi": "7.0.3 build-21930508",
+    "govc": "0.55.1"
+  },
+  "build": {
+    "completed_utc": "2026-08-20T19:50:55Z",
+    "builder_vm": "MON-01",
+    "reference_address": "10.30.30.60",
+    "management_port_group": "Vlan30",
+    "sensor_port_group": "Sensor-Vlan30"
+  },
+  "validation": {
+    "selinux": "Enforcing",
+    "services_active": ["wazuh-indexer", "wazuh-manager", "filebeat", "wazuh-dashboard", "snort"],
+    "network_only_wazuh_mode_verified": true,
+    "endpoint_enrollment_disabled": true,
+    "restricted_tcp_5514_ingestion_verified": true,
+    "snort_promiscuous_capture_verified": true,
+    "snort_json_to_wazuh_verified": true,
+    "dashboard_https_verified": true,
+    "dedicated_xfs_indexer_volume_verified": true,
+    "collected_telemetry_sanitized": true,
+    "machine_identity_sanitized": true,
+    "ssh_host_keys_sanitized": true,
+    "network_identity_sanitized": true,
+    "sensor_interface_addressless_verified": true,
+    "ovf_manifest_algorithm": "SHA1 (ESXi 7 standalone importer compatibility)",
+    "ova_sha256_verified": true,
+    "ova_reimport_verified": true,
+    "reimported_clone_identity_unique": true,
+    "temporary_validation_vm_removed": true,
+    "reference_snapshot_removed": true
+  }
+}

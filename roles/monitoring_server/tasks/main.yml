@@ -1,0 +1,164 @@
+---
+- name: Set the monitoring-server hostname
+  ansible.builtin.hostname:
+    name: "{{ monitoring_server_hostname }}"
+
+- name: Install monitoring appliance dependencies
+  ansible.builtin.dnf:
+    name:
+      - curl
+      - openssl
+      - policycoreutils-python-utils
+      - xfsprogs
+    state: present
+
+- name: Create the Wazuh data filesystem
+  community.general.filesystem:
+    fstype: xfs
+    dev: "{{ monitoring_data_device }}"
+
+- name: Mount the Wazuh data filesystem
+  ansible.posix.mount:
+    path: "{{ monitoring_data_path }}"
+    src: "{{ monitoring_data_device }}"
+    fstype: xfs
+    opts: defaults,nofail
+    state: mounted
+
+- name: Label the Wazuh data volume for SELinux
+  community.general.sefcontext:
+    target: '{{ monitoring_data_path }}(/.*)?'
+    setype: var_lib_t
+    state: present
+
+- name: Apply the Wazuh data SELinux labels
+  ansible.builtin.command: "restorecon -irv {{ monitoring_data_path }}"
+  register: monitoring_restorecon
+  changed_when: monitoring_restorecon.stdout | length > 0
+
+- name: Download the pinned Wazuh installer
+  ansible.builtin.get_url:
+    url: "{{ wazuh_installer_url }}"
+    dest: /root/wazuh-install.sh
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install the Wazuh all-in-one stack
+  ansible.builtin.command:
+    argv:
+      - bash
+      - /root/wazuh-install.sh
+      - -a
+      - -o
+  args:
+    creates: /usr/share/wazuh-dashboard/bin/opensearch-dashboards
+
+- name: Disable the Wazuh package repository after installation
+  ansible.builtin.replace:
+    path: /etc/yum.repos.d/wazuh.repo
+    regexp: '^enabled=1$'
+    replace: enabled=0
+
+- name: Enable complete JSON archiving for network events
+  ansible.builtin.replace:
+    path: /var/ossec/etc/ossec.conf
+    regexp: '<logall_json>no</logall_json>'
+    replace: '<logall_json>yes</logall_json>'
+  notify: Restart Wazuh manager
+
+- name: Replace the endpoint-agent listener with restricted network syslog
+  ansible.builtin.replace:
+    path: /var/ossec/etc/ossec.conf
+    regexp: '(?s)  <remote>\n    <connection>secure</connection>\n    <port>1514</port>\n    <protocol>tcp</protocol>\n    <queue_size>131072</queue_size>\n  </remote>'
+    replace: |2
+        <!-- Network-only ingestion from LOG-01; endpoint agent listener disabled. -->
+        <remote>
+          <connection>syslog</connection>
+          <port>{{ wazuh_syslog_port }}</port>
+          <protocol>tcp</protocol>
+          <allowed-ips>{{ wazuh_syslog_source }}</allowed-ips>
+        </remote>
+  notify: Restart Wazuh manager
+
+- name: Disable Wazuh endpoint enrollment
+  ansible.builtin.replace:
+    path: /var/ossec/etc/ossec.conf
+    regexp: '(?s)(<!-- Configuration for wazuh-authd -->\n  <auth>\n    <disabled>)no(</disabled>)'
+    replace: '\1yes\2'
+  notify: Restart Wazuh manager
+
+- name: Disable local endpoint-oriented Wazuh modules
+  ansible.builtin.replace:
+    path: /var/ossec/etc/ossec.conf
+    regexp: "{{ item.regexp }}"
+    replace: "{{ item.replace }}"
+  loop:
+    - regexp: '(?s)(<rootcheck>\n    <disabled>)no(</disabled>)'
+      replace: '\1yes\2'
+    - regexp: '(?s)(<wodle name="syscollector">\n    <disabled>)no(</disabled>)'
+      replace: '\1yes\2'
+    - regexp: '(?s)(<sca>\n    <enabled>)yes(</enabled>)'
+      replace: '\1no\2'
+    - regexp: '(?s)(<vulnerability-detection>\n    <enabled>)yes(</enabled>)'
+      replace: '\1no\2'
+    - regexp: '(?s)(<syscheck>\n    <disabled>)no(</disabled>)'
+      replace: '\1yes\2'
+  notify: Restart Wazuh manager
+
+- name: Permit dashboard HTTPS through the host firewall
+  ansible.posix.firewalld:
+    service: https
+    permanent: true
+    immediate: true
+    state: enabled
+
+- name: Restrict Wazuh syslog ingestion to LOG-01
+  ansible.posix.firewalld:
+    rich_rule: >-
+      rule family=ipv4 source address={{ wazuh_syslog_source }}/32
+      port port={{ wazuh_syslog_port }} protocol=tcp accept
+    permanent: true
+    immediate: true
+    state: enabled
+
+- name: Apply pending Wazuh configuration changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Check the public lab Wazuh admin password
+  ansible.builtin.uri:
+    url: https://127.0.0.1:9200/
+    user: admin
+    password: "{{ wazuh_admin_password }}"
+    force_basic_auth: true
+    validate_certs: false
+    status_code: 200
+  register: wazuh_admin_login
+  failed_when: false
+  changed_when: false
+
+- name: Set the public changeable Wazuh admin password
+  ansible.builtin.command:
+    argv:
+      - /usr/share/wazuh-indexer/plugins/opensearch-security/tools/wazuh-passwords-tool.sh
+      - -u
+      - admin
+      - -p
+      - "{{ wazuh_admin_password }}"
+  no_log: true
+  when: wazuh_admin_login.status | default(0) != 200
+  notify: Restart Wazuh dashboard
+
+- name: Enable and start the Wazuh services
+  ansible.builtin.service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - wazuh-indexer
+    - wazuh-manager
+    - filebeat
+    - wazuh-dashboard
+
+- name: Configure the Snort network sensor
+  ansible.builtin.import_tasks: snort.yml

@@ -1,0 +1,20 @@
+HOME_NET = '10.0.0.0/8'
+EXTERNAL_NET = 'any'
+
+include '/usr/local/etc/snort/snort_defaults.lua'
+
+ips =
+{
+  enable_builtin_rules = true,
+  variables = default_variables,
+  include = '/etc/snort/rules/community.rules',
+  rules = [[
+    alert icmp any any -> $HOME_NET any (msg:"CYBERSIM ICMP sensor canary"; sid:1000001; rev:1;)
+  ]]
+}
+
+alert_json =
+{
+  file = true,
+  fields = 'timestamp pkt_num proto src_addr src_port dst_addr dst_port rule action msg class'
+}

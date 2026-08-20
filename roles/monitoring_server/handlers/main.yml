@@ -1,0 +1,19 @@
+---
+- name: Restart Wazuh manager
+  ansible.builtin.service:
+    name: wazuh-manager
+    state: restarted
+
+- name: Restart Wazuh dashboard
+  ansible.builtin.service:
+    name: wazuh-dashboard
+    state: restarted
+
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart Snort
+  ansible.builtin.service:
+    name: snort
+    state: restarted

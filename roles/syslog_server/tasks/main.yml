@@ -116,6 +116,15 @@
   when: syslog_wazuh_forward_enabled | bool
   notify: Restart rsyslog
 
+- name: Permit rsyslog to connect to the Wazuh syslog port under SELinux
+  community.general.seport:
+    ports: "{{ syslog_wazuh_port }}"
+    proto: tcp
+    setype: syslogd_port_t
+    state: present
+  when: syslog_wazuh_forward_enabled | bool
+  notify: Restart rsyslog
+
 - name: Remove Wazuh forwarding until MON-01 is ready
   ansible.builtin.file:
     path: /etc/rsyslog.d/60-wazuh-forward.conf
