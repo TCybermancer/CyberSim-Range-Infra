@@ -1,12 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Minimal generalize-pass unattend for `sysprep /generalize /oobe /shutdown
-  /unattend:this-file`. Intentionally does not set computer name, IP, or
-  domain -- VMware's own guest customization spec (applied by dc_provision
-  at clone time via VMware Tools' deployPkg) supplies all of that per-clone.
-  This file only needs to get past OOBE prompts the customization spec
-  doesn't cover.
--->
 <unattend xmlns="urn:schemas-microsoft-com:unattend">
   <settings pass="generalize">
     <component name="Microsoft-Windows-PnpSysprep"

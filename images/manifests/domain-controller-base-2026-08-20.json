@@ -1,0 +1,48 @@
+{
+  "artifact": "images/output/domain-controller-base/domain-controller-base.ova",
+  "artifact_sha256": "a6b2859697de93d34495806d2253c41e31964b335c876071dd575694e316b8af",
+  "built_at": "2026-08-20",
+  "source": "datastore1/Exploitable VMs/Exploitable Windows Server 2012 x64.ova",
+  "operating_system": "Microsoft Windows Server 2012 x64 (6.2.9200)",
+  "virtual_hardware": {
+    "cpu_count": 2,
+    "memory_mb": 4096,
+    "disk_count": 1,
+    "source_network": "Vlan200"
+  },
+  "installed_dependencies": {
+    "windows_powershell": "3.0",
+    "vmware_tools": "installed (supported old)"
+  },
+  "sanitization": {
+    "domain_removed": true,
+    "sysprep_generalized": true,
+    "first_boot_mode": "OOBE unattended",
+    "bootstrap_account": "exploitable",
+    "bootstrap_password": "changeme",
+    "built_in_administrator": "disabled by Sysprep after template preparation"
+  },
+  "intended_deployment": {
+    "role": "pre-promotion domain-controller base",
+    "oob_network": "Vlan200 (DHCP)",
+    "inband_network": "Vlan20 (static service address)",
+    "domain": "cyberlab.acme.com"
+  },
+  "validation": {
+    "ovf_manifest_sha256": "passed",
+    "ova_container": "VMware-compatible ustar; import.spec passed",
+    "clean_ova_import": "passed",
+    "clean_import_hostname": "WIN-CER0D9QGJH5",
+    "clean_import_ipv4": "192.168.200.106",
+    "clean_import_domain_state": "WORKGROUP; PartOfDomain=False",
+    "clean_import_sysprep_state": "GeneralizationState=7; CleanupState=2",
+    "clean_import_oobe_state": "OOBEInProgress=0; SystemSetupInProgress=0; SetupType=0",
+    "vmware_tools": "running"
+  },
+  "platform_notes": {
+    "esxi_version": "7.0.3 build-21930508",
+    "standalone_esxi_clone_api": "unsupported; use OVA import or vmkfstools-based disk clone",
+    "standalone_esxi_template_flag": "unsupported on this host; generalized source remains a powered-off VM",
+    "power_on_swap_workaround": "validation imports required a temporary 4096 MB memory reservation; remove it after shutdown"
+  }
+}

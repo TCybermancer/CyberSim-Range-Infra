@@ -1,0 +1,6 @@
+---
+# Built-in RID-500 Administrator is required for VMware guest operations that
+# write protected files or launch Sysprep. Override both values for any lab
+# that is not isolated; bootstrap_console.ps1 accepts the same password.
+template_prep_guest_user: Administrator
+template_prep_guest_password: changeme

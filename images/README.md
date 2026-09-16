@@ -95,6 +95,21 @@ with DHCP for initial access (`Administrator` / `changeme`), assign its final
 network identity, join it to the domain, and run
 `deploy_windows_event_collector.yml`.
 
+## Domain controller base
+
+`images/output/domain-controller-base/domain-controller-base.ova` is a clean,
+pre-promotion Windows Server 2012 base. It is Sysprep-generalized, remains in
+`WORKGROUP`, and uses `exploitable` / `changeme` for the public lab bootstrap.
+Import its single NIC on `Vlan200` for OOB preparation. A deployed domain
+controller must also receive an in-band NIC on `Vlan20`; AD DS/DNS services use
+the static in-band address while Ansible/WinRM stays on OOB.
+
+The artifact was clean-import tested on standalone ESXi 7.0.3. This host does
+not support inventory template conversion or `CloneVM_Task`; redeploy the OVA
+or use a `vmkfstools -i` disk copy plus VM registration. When macOS packages an
+OVA, use `COPYFILE_DISABLE=1 tar --format ustar --no-xattrs` so hidden PAX
+metadata does not precede the OVF descriptor.
+
 ## Monitoring appliance
 
 MON-01 combines network-only Wazuh ingestion with a Snort 3 sensor. Attach its

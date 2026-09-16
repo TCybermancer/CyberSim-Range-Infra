@@ -38,7 +38,7 @@ serves.
 
 **One-time template prep** (`prepare_dc_template.yml` +
 `roles/dc_template_prep/`): generalizes an existing, already-installed
-Windows Server VM into a reusable template via sysprep. Runs entirely
+Windows Server VM into a reusable powered-off source via sysprep. Runs entirely
 over VMware guest operations (`scripts/vmware_guestexec.py` --
 community.vmware ships modules for guest file copy/fetch, but none that
 run an arbitrary program in the guest, so this fills that gap directly
@@ -55,11 +55,12 @@ fail for a custom local admin account until
 is itself an admin action, so it can't bootstrap itself. Log into the
 source VM's console once (the ESXi web UI is fine), elevate, and run
 `roles/dc_template_prep/files/bootstrap_console.ps1`. Everything after
-that -- unjoining any existing domain, copying the sysprep answer file,
-generalizing, converting to a template, and every subsequent clone -- is
-fully scripted.
+that -- unjoining any existing domain, copying the sysprep answer file, and
+generalizing -- is scripted. This standalone ESXi 7 host supports neither
+inventory template conversion nor `CloneVM_Task`; export/import the validated
+domain-controller-base OVA (or use `vmkfstools -i`) instead.
 
-**Per-deployment** (`build_domain_controller.yml` +
+**Per-deployment with vCenter** (`build_domain_controller.yml` +
 `roles/dc_provision/`, `roles/dc_ad_forest/`, `roles/dc_dns_config/`):
 prompts for the domain name, DC hostname, in-band network CIDR (the
 static IP defaults to that network's `.2`), which port group is in-band

@@ -39,7 +39,9 @@ credentials (domain accounts, API keys) in this repo's configs.
   prepared template, promote it as the first DC of a new forest, finish
   DNS so in-band clients are ready to join.
 - `prepare_dc_template.yml` + `roles/dc_template_prep/` -- one-time:
-  generalize an existing Windows Server VM into a reusable DC template.
+  generalize an existing Windows Server VM into a powered-off DC source; the
+  validated standalone-ESXi deliverable is
+  `images/output/domain-controller-base/domain-controller-base.ova`.
 - `build_enterprise_structure.yml` + `roles/dc_enterprise_structure/` --
   build a realistic OU/group/service-account layout on an already-
   promoted domain, including deliberately kerberoastable service
@@ -93,7 +95,7 @@ range, and update the corresponding local account on each Windows host.
 ## Usage
 
 ```bash
-# One-time: generalize a Windows Server VM into a reusable DC template.
+# One-time: generalize a Windows Server VM into an export-ready DC source.
 ansible-playbook -i inventory.ini prepare_dc_template.yml --ask-vault-pass
 
 # Per lab: clone the template, promote the forest, finish DNS.

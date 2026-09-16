@@ -1,6 +1,7 @@
 ---
 # Converts an existing, already-installed Windows Server VM (source_vm_name)
-# into a reusable, generalized template that dc_provision can clone from.
+# into a reusable, powered-off generalized source. Export it as an OVA on
+# standalone ESXi; vCenter environments may convert it to an inventory template.
 #
 # Runs entirely over VMware guest operations (scripts/vmware_guestexec.py),
 # never over WinRM/network -- this VM may be sitting on whatever port group
@@ -36,18 +37,19 @@
 - name: Verify the one-time console bootstrap has already been run
   ansible.builtin.command:
     argv:
-      - python3
+      - "{{ ansible_python_interpreter | default(ansible_playbook_python) }}"
       - "{{ playbook_dir }}/scripts/vmware_guestexec.py"
       - --vm-name
       - "{{ source_vm_name }}"
       - --command
-      - 'reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v LocalAccountTokenFilterPolicy'
+      - >-
+        powershell -NoProfile -Command "if ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name LocalAccountTokenFilterPolicy -ErrorAction SilentlyContinue).LocalAccountTokenFilterPolicy -eq 1) { Write-Output 'BOOTSTRAP_OK' }"
   environment:
     ESXI_HOST: "{{ esxi_hostname }}"
     ESXI_USER: "{{ esxi_username }}"
     ESXI_PASSWORD: "{{ esxi_password }}"
-    GUEST_USER: "{{ template_guest_user }}"
-    GUEST_PASSWORD: "{{ template_guest_password }}"
+    GUEST_USER: "{{ template_prep_guest_user }}"
+    GUEST_PASSWORD: "{{ template_prep_guest_password }}"
   register: token_policy_check
   changed_when: false
   failed_when: false
@@ -58,16 +60,16 @@
   ansible.builtin.fail:
     msg: >-
       LocalAccountTokenFilterPolicy is not set to 1 on {{ source_vm_name }}.
-      Log into its console (ESXi web UI) as {{ template_guest_user }},
+      Log into its console (ESXi web UI) as a local administrator,
       elevate, and run roles/dc_template_prep/files/bootstrap_console.ps1
       once -- this can't be automated headlessly by design (Windows UAC
       remote-admin restriction on non-builtin-Administrator accounts).
-  when: "'0x1' not in token_policy_check.stdout"
+  when: "'BOOTSTRAP_OK' not in token_policy_check.stdout"
 
 - name: Check whether the guest is domain-joined
   ansible.builtin.command:
     argv:
-      - python3
+      - "{{ ansible_python_interpreter | default(ansible_playbook_python) }}"
       - "{{ playbook_dir }}/scripts/vmware_guestexec.py"
       - --vm-name
       - "{{ source_vm_name }}"
@@ -77,8 +79,8 @@
     ESXI_HOST: "{{ esxi_hostname }}"
     ESXI_USER: "{{ esxi_username }}"
     ESXI_PASSWORD: "{{ esxi_password }}"
-    GUEST_USER: "{{ template_guest_user }}"
-    GUEST_PASSWORD: "{{ template_guest_password }}"
+    GUEST_USER: "{{ template_prep_guest_user }}"
+    GUEST_PASSWORD: "{{ template_prep_guest_password }}"
   register: domain_joined_check
   changed_when: false
   no_log: true
@@ -87,7 +89,7 @@
 - name: Unjoin from any existing domain (local admin creds, no DC contact required)
   ansible.builtin.command:
     argv:
-      - python3
+      - "{{ ansible_python_interpreter | default(ansible_playbook_python) }}"
       - "{{ playbook_dir }}/scripts/vmware_guestexec.py"
       - --vm-name
       - "{{ source_vm_name }}"
@@ -98,8 +100,8 @@
     ESXI_HOST: "{{ esxi_hostname }}"
     ESXI_USER: "{{ esxi_username }}"
     ESXI_PASSWORD: "{{ esxi_password }}"
-    GUEST_USER: "{{ template_guest_user }}"
-    GUEST_PASSWORD: "{{ template_guest_password }}"
+    GUEST_USER: "{{ template_prep_guest_user }}"
+    GUEST_PASSWORD: "{{ template_prep_guest_password }}"
   when: "'True' in domain_joined_check.stdout"
   no_log: true
   delegate_to: localhost
@@ -126,8 +128,8 @@
     password: "{{ esxi_password }}"
     validate_certs: "{{ esxi_validate_certs }}"
     vm_id: "{{ source_vm_name }}"
-    vm_username: "{{ template_guest_user }}"
-    vm_password: "{{ template_guest_password }}"
+    vm_username: "{{ template_prep_guest_user }}"
+    vm_password: "{{ template_prep_guest_password }}"
     copy:
       src: "{{ role_path }}/files/sysprep_unattend.xml"
       dest: 'C:\Windows\System32\Sysprep\unattend.xml'
@@ -138,19 +140,19 @@
 - name: Generalize with sysprep and shut down (fire-and-forget -- guest-tools connection drops mid-command)
   ansible.builtin.command:
     argv:
-      - python3
+      - "{{ ansible_python_interpreter | default(ansible_playbook_python) }}"
       - "{{ playbook_dir }}/scripts/vmware_guestexec.py"
       - --vm-name
       - "{{ source_vm_name }}"
       - --command
-      - '"C:\Windows\System32\Sysprep\sysprep.exe" /generalize /oobe /shutdown /unattend:"C:\Windows\System32\Sysprep\unattend.xml"'
+      - 'C:\Windows\System32\Sysprep\sysprep.exe /generalize /oobe /shutdown /unattend:C:\Windows\System32\Sysprep\unattend.xml'
       - --no-wait
   environment:
     ESXI_HOST: "{{ esxi_hostname }}"
     ESXI_USER: "{{ esxi_username }}"
     ESXI_PASSWORD: "{{ esxi_password }}"
-    GUEST_USER: "{{ template_guest_user }}"
-    GUEST_PASSWORD: "{{ template_guest_password }}"
+    GUEST_USER: "{{ template_prep_guest_user }}"
+    GUEST_PASSWORD: "{{ template_prep_guest_password }}"
   no_log: true
   delegate_to: localhost
 
@@ -167,32 +169,11 @@
   retries: 60
   delay: 15
 
-- name: Resolve the source VM's numeric vmid (needed for vim-cmd markastemplate)
-  ansible.builtin.shell:
-    cmd: >
-      vim-cmd vmsvc/getallvms | awk -v n="{{ source_vm_name }}" '$2==n {print $1}'
-  register: source_vmid
-  changed_when: false
-  delegate_to: "{{ esxi_ssh_host }}"
-
-- name: Fail if the vmid could not be resolved
-  ansible.builtin.fail:
-    msg: "Could not resolve vmid for {{ source_vm_name }} via vim-cmd vmsvc/getallvms"
-  when: source_vmid.stdout | trim == ""
-
-- name: Convert the generalized VM into a template (vim-cmd, standalone ESXi has no REST 'mark as template' equivalent)
-  ansible.builtin.command:
-    cmd: "vim-cmd vmsvc/markastemplate {{ source_vmid.stdout | trim }}"
-  delegate_to: "{{ esxi_ssh_host }}"
-
-- name: Confirm it is now flagged as a template
-  ansible.builtin.command:
-    cmd: "vim-cmd vmsvc/get.summary {{ source_vmid.stdout | trim }}"
-  register: template_summary
-  changed_when: false
-  delegate_to: "{{ esxi_ssh_host }}"
-
-- name: Assert template flag is set
+- name: Assert the generalized source is powered off and export-ready
   ansible.builtin.assert:
-    that: "'template = true' in template_summary.stdout"
-    fail_msg: "{{ source_vm_name }} does not show template = true after markastemplate"
+    that: "vm_info.instance.hw_power_status == 'poweredOff'"
+    fail_msg: "{{ source_vm_name }} did not remain powered off after Sysprep"
+    success_msg: >-
+      {{ source_vm_name }} is generalized and powered off. On standalone ESXi,
+      export it as an OVA; inventory template conversion and CloneVM_Task are
+      not supported by this host.
