@@ -191,8 +191,10 @@ a playbook or task.
 ## What's verified vs. not
 
 **Verified by hand / real infrastructure:**
-- Forest promotion, DNS finishing, standalone-ESXi template-clone flow --
-  built and exercised against a real lab environment.
+- The existing ACME-DC forest and DNS were exercised on real infrastructure.
+- The pre-promotion DC-base OVA was generalized and clean-import validated.
+  Standalone ESXi template conversion and CloneVM_Task were explicitly tested
+  and are unsupported; the deployment role still needs an OVA-import path.
 - The enterprise OU/group/service-account structure was deployed against the
   existing `cyberlab.acme.com` forest on Windows Server 2012, directly checked
   with the Active Directory PowerShell module, and verified idempotent.

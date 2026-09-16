@@ -40,7 +40,7 @@ them in an encrypted `group_vars/all/vault.yml`; do not add them to this file.
 - File server: `file-01.cyberlab.acme.com` (`10.20.20.30/24` on VLAN 20)
 - Web server: `intranet.cyberlab.acme.com` (`10.20.20.40/24` on VLAN 20)
 - SQL server: `sql01.cyberlab.acme.com` (`10.20.20.50/24` on VLAN 20)
-- Monitoring server (planned): `mon-01.cyberlab.acme.com` (`10.30.30.60/24` on VLAN 30)
+- Monitoring server: `mon-01.cyberlab.acme.com` (`10.30.30.60/24` on VLAN 30)
 - Windows Event Collector: `wec-01.cyberlab.acme.com` (`10.30.30.61/24` on VLAN 30)
 - Syslog server: `log-01.cyberlab.acme.com` (`10.30.30.62/24` on VLAN 30)
 
