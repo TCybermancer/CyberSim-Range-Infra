@@ -1,0 +1,167 @@
+---
+# Pull GRFICS images, translate the address-bearing image files onto the range
+# subnet, render the compose file for this host's role, and bring it up.
+# Translated files are bind-mounted so they survive container recreation, and
+# no upstream GRFICS source is stored in this repo.
+
+- name: Stage the upstream compose (source of truth for image tags)
+  ansible.builtin.get_url:
+    url: "{{ ot_grfics_compose_url }}"
+    dest: "{{ ot_compose_dir }}/docker-compose.upstream.yml"
+    mode: "0644"
+
+- name: Render the address-translation sed script
+  ansible.builtin.template:
+    src: xlate.sed.j2
+    dest: "{{ ot_compose_dir }}/xlate.sed"
+    mode: "0644"
+
+- name: Pull the images this role needs
+  ansible.builtin.command:
+    cmd: docker pull {{ item }}
+  loop: "{{ ot_role_images[ot_role] }}"
+  register: ot_pull
+  changed_when: "'Downloaded newer image' in ot_pull.stdout"
+
+# ---------------------------------------------------------------------------
+# Process side (simulation, EWS, HMI): translate the image files that hardcode
+# the field-device and gateway addresses, then bind-mount them.
+# ---------------------------------------------------------------------------
+- name: Extract and translate the process-side overrides
+  when: ot_role == 'sim'
+  block:
+    - name: Create the overrides directory
+      ansible.builtin.file:
+        path: "{{ ot_compose_dir }}/overrides/modbus"
+        state: directory
+        mode: "0755"
+
+    - name: Create throwaway containers to copy image files from
+      ansible.builtin.command: "docker create --name {{ item.name }} {{ item.image }}"
+      loop:
+        - { name: sim_extract, image: fortiphyd/grfics-simulation }
+        - { name: ews_extract, image: fortiphyd/grfics-workstation }
+      changed_when: true
+      failed_when: false
+
+    - name: Copy the address-bearing files out
+      ansible.builtin.command: "docker cp {{ item.src }} {{ item.dest }}"
+      loop:
+        - { src: "sim_extract:/entrypoint.sh", dest: "{{ ot_compose_dir }}/overrides/entrypoint.sh" }
+        - { src: "sim_extract:/etc/network/interfaces", dest: "{{ ot_compose_dir }}/overrides/interfaces" }
+        - { src: "sim_extract:/app/modbus/.", dest: "{{ ot_compose_dir }}/overrides/modbus/" }
+        - { src: "ews_extract:/usr/local/bin/start.sh", dest: "{{ ot_compose_dir }}/overrides/ews-start.sh" }
+      changed_when: true
+
+    - name: Remove the throwaway containers
+      ansible.builtin.command: "docker rm -f {{ item }}"
+      loop: [sim_extract, ews_extract]
+      changed_when: true
+      failed_when: false
+
+    - name: Translate addresses in the process-side files
+      ansible.builtin.shell: >
+        sed -i -f {{ ot_compose_dir }}/xlate.sed
+        {{ ot_compose_dir }}/overrides/entrypoint.sh
+        {{ ot_compose_dir }}/overrides/interfaces
+        {{ ot_compose_dir }}/overrides/ews-start.sh
+        {{ ot_compose_dir }}/overrides/modbus/*.py
+      changed_when: true
+
+    # Fixes the sed map cannot express: the interface-detect regex, the alias
+    # prefix length (/24 -> /25), and the static netmask.
+    - name: Apply the process-side structural fixups
+      ansible.builtin.shell: |
+        sed -i 's#/\^192\\.168\\.95\\.#/^{{ ot_vlan_prefix | regex_replace("\.", "\\.") }}\\.#' {{ ot_compose_dir }}/overrides/entrypoint.sh
+        sed -i 's#/24 dev#/{{ ot_ics_subnet.split("/")[1] }} dev#g' {{ ot_compose_dir }}/overrides/entrypoint.sh {{ ot_compose_dir }}/overrides/interfaces
+        sed -i 's#netmask 255\.255\.255\.0#netmask {{ ot_ics_netmask }}#' {{ ot_compose_dir }}/overrides/interfaces
+      changed_when: true
+
+    - name: Make the override scripts executable
+      ansible.builtin.file:
+        path: "{{ item }}"
+        mode: "0755"
+      loop:
+        - "{{ ot_compose_dir }}/overrides/entrypoint.sh"
+        - "{{ ot_compose_dir }}/overrides/ews-start.sh"
+
+# ---------------------------------------------------------------------------
+# DMZ side (router, kali, caldera): translate kali's static route and render
+# the router gateway-alias wrapper.
+# ---------------------------------------------------------------------------
+- name: Extract and translate the DMZ-side overrides
+  when: ot_role == 'dmz'
+  block:
+    - name: Create the DMZ overrides directory
+      ansible.builtin.file:
+        path: "{{ ot_compose_dir }}/overrides-dmz"
+        state: directory
+        mode: "0755"
+
+    - name: Create a throwaway attacker container
+      ansible.builtin.command: docker create --name kali_extract fortiphyd/grfics-attacker
+      changed_when: true
+      failed_when: false
+
+    - name: Copy kali's start script out
+      ansible.builtin.command: >
+        docker cp kali_extract:/usr/local/bin/start.sh
+        {{ ot_compose_dir }}/overrides-dmz/kali-start.sh
+      changed_when: true
+
+    - name: Remove the throwaway attacker container
+      ansible.builtin.command: docker rm -f kali_extract
+      changed_when: true
+      failed_when: false
+
+    - name: Translate kali's static route
+      ansible.builtin.command: >
+        sed -i -f {{ ot_compose_dir }}/xlate.sed
+        {{ ot_compose_dir }}/overrides-dmz/kali-start.sh
+      changed_when: true
+
+    - name: Render the router gateway-alias wrapper
+      ansible.builtin.template:
+        src: gwalias.sh.j2
+        dest: "{{ ot_compose_dir }}/overrides-dmz/gwalias.sh"
+        mode: "0755"
+
+    - name: Make kali's start script executable
+      ansible.builtin.file:
+        path: "{{ ot_compose_dir }}/overrides-dmz/kali-start.sh"
+        mode: "0755"
+
+# ---------------------------------------------------------------------------
+# Render this host's compose and bring the stack up.
+# ---------------------------------------------------------------------------
+- name: Render the compose file for this role
+  ansible.builtin.template:
+    src: "{{ ot_role }}-compose.yml.j2"
+    dest: "{{ ot_compose_dir }}/docker-compose.yml"
+    mode: "0644"
+  register: ot_compose
+
+- name: Bring the GRFICS stack up
+  ansible.builtin.command:
+    cmd: docker compose up -d
+    chdir: "{{ ot_compose_dir }}"
+  register: ot_up
+  changed_when: "'Started' in ot_up.stderr or 'Created' in ot_up.stderr"
+
+# ---------------------------------------------------------------------------
+# Controller: re-point OpenPLC's slave device list (persistent volume) at the
+# translated field-device addresses.
+# ---------------------------------------------------------------------------
+- name: Re-address the OpenPLC slave device list
+  when: ot_role == 'plc'
+  ansible.builtin.command: >
+    docker exec plc sed -i -f /dev/stdin /docker_persistent/mbconfig.cfg
+  args:
+    stdin: "{{ lookup('template', 'xlate.sed.j2') }}"
+  register: ot_plc_slaves
+  changed_when: true
+
+- name: Restart the controller so it re-reads its slave list
+  when: ot_role == 'plc'
+  ansible.builtin.command: docker restart plc
+  changed_when: true

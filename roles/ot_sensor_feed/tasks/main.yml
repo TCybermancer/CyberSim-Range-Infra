@@ -1,0 +1,33 @@
+---
+# Install the OT Snort config and point the existing feed service at it via a
+# systemd drop-in. Validated with `snort -T` before it is allowed to take effect.
+
+- name: Install the OT Snort configuration
+  ansible.builtin.template:
+    src: snort-ot.lua.j2
+    dest: "{{ ot_feed_config }}"
+    mode: "0644"
+    backup: true
+  notify: Restart OT Snort feed
+
+- name: Validate the OT Snort configuration
+  ansible.builtin.command: >
+    {{ ot_snort_bin }} -c {{ ot_feed_config }} -T --daq-dir {{ ot_snort_daq_dir }}
+  register: ot_snort_test
+  changed_when: false
+  failed_when: "'successfully validated' not in ot_snort_test.stdout"
+
+- name: Create the feed service drop-in directory
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ ot_feed_service }}.service.d"
+    state: directory
+    mode: "0755"
+
+- name: Point the feed service at the OT configuration
+  ansible.builtin.template:
+    src: ot.conf.j2
+    dest: "/etc/systemd/system/{{ ot_feed_service }}.service.d/ot.conf"
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart OT Snort feed

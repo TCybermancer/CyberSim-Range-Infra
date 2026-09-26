@@ -1,0 +1,87 @@
+-- {{ ansible_managed }}
+-- OT feed for {{ ot_feed_service }}: TCP/UDP stream reassembly + ICS protocol
+-- inspectors (Modbus, DNP3, S7comm) so OT protocols are decoded, plus OT
+-- detection rules scoped to the plant's asset roles. The other Snort feeds on
+-- this host keep using the shared /etc/snort/snort.lua; only this feed's
+-- systemd drop-in points here.
+
+HOME_NET = '{{ ot_sensor_home_net }}'
+EXTERNAL_NET = 'any'
+
+OT_PLC      = '{{ ot_sensor_plc }}'
+OT_FIELD_IO = '[{{ ot_sensor_field_io | join(",") }}]'
+OT_EWS      = '{{ ot_sensor_ews }}'
+OT_HMI      = '{{ ot_sensor_hmi }}'
+
+include '/usr/local/etc/snort/snort_defaults.lua'
+
+stream = { }
+stream_tcp = { }
+stream_udp = { }
+wizard = default_wizard
+
+modbus = { }
+dnp3 = { }
+s7commplus = { }
+
+binder =
+{
+  { when = { proto = 'tcp', ports = '502', role = 'server' },   use = { type = 'modbus' } },
+  { when = { proto = 'tcp', ports = '20000', role = 'server' }, use = { type = 'dnp3' } },
+  { when = { proto = 'udp', ports = '20000', role = 'server' }, use = { type = 'dnp3' } },
+  { when = { service = 'modbus' },     use = { type = 'modbus' } },
+  { when = { service = 'dnp3' },       use = { type = 'dnp3' } },
+  { when = { service = 's7commplus' }, use = { type = 's7commplus' } },
+  { use = { type = 'wizard' } },
+}
+
+local ot_vars = default_variables
+ot_vars.nets = ot_vars.nets or { }
+ot_vars.nets.HOME_NET    = HOME_NET
+ot_vars.nets.OT_PLC      = OT_PLC
+ot_vars.nets.OT_FIELD_IO = OT_FIELD_IO
+ot_vars.nets.OT_EWS      = OT_EWS
+ot_vars.nets.OT_HMI      = OT_HMI
+
+ips =
+{
+  enable_builtin_rules = true,
+  variables = ot_vars,
+  include = '/etc/snort/rules/community.rules',
+  rules = [[
+    alert udp any any -> any 59999 (msg:"CYBERSIM bounded Snort feed verification"; content:"CYBERSIM-SNORT-VERIFY-"; sid:1000002; rev:1;)
+    alert icmp any any -> $HOME_NET any (msg:"CYBERSIM ICMP sensor canary"; sid:1000001; rev:1;)
+
+    alert tcp !$OT_PLC any -> $OT_FIELD_IO 502 (msg:"CYBERSIM-OT Modbus write single coil to field I/O from non-PLC host"; flow:to_server,established; modbus_func:write_single_coil; classtype:attempted-admin; sid:1002301; rev:1;)
+    alert tcp !$OT_PLC any -> $OT_FIELD_IO 502 (msg:"CYBERSIM-OT Modbus write single register to field I/O from non-PLC host"; flow:to_server,established; modbus_func:write_single_register; classtype:attempted-admin; sid:1002302; rev:1;)
+    alert tcp !$OT_PLC any -> $OT_FIELD_IO 502 (msg:"CYBERSIM-OT Modbus write multiple coils to field I/O from non-PLC host"; flow:to_server,established; modbus_func:write_multiple_coils; classtype:attempted-admin; sid:1002303; rev:1;)
+    alert tcp !$OT_PLC any -> $OT_FIELD_IO 502 (msg:"CYBERSIM-OT Modbus write multiple registers to field I/O from non-PLC host"; flow:to_server,established; modbus_func:write_multiple_registers; classtype:attempted-admin; sid:1002304; rev:1;)
+
+    alert tcp ![$OT_HMI,$OT_EWS] any -> $OT_PLC 502 (msg:"CYBERSIM-OT Modbus write single register to PLC from unauthorized host"; flow:to_server,established; modbus_func:write_single_register; classtype:attempted-admin; sid:1002305; rev:1;)
+    alert tcp ![$OT_HMI,$OT_EWS] any -> $OT_PLC 502 (msg:"CYBERSIM-OT Modbus write multiple registers to PLC from unauthorized host"; flow:to_server,established; modbus_func:write_multiple_registers; classtype:attempted-admin; sid:1002306; rev:1;)
+    alert tcp ![$OT_HMI,$OT_EWS] any -> $OT_PLC 502 (msg:"CYBERSIM-OT Modbus write coil to PLC from unauthorized host"; flow:to_server,established; modbus_func:write_single_coil; classtype:attempted-admin; sid:1002307; rev:1;)
+
+    alert tcp ![$OT_PLC,$OT_HMI,$OT_EWS] any -> any 502 (msg:"CYBERSIM-OT Modbus request from host outside PLC/HMI/EWS allow-list"; flow:to_server,established; dsize:>7; classtype:network-scan; sid:1002310; rev:2;)
+    alert tcp any any -> any 502 (msg:"CYBERSIM-OT Modbus diagnostics request (recon)"; flow:to_server,established; modbus_func:diagnostics; classtype:network-scan; sid:1002311; rev:1;)
+    alert tcp any any -> any 502 (msg:"CYBERSIM-OT Modbus read device identification (recon)"; flow:to_server,established; modbus_func:encapsulated_interface; classtype:network-scan; sid:1002312; rev:1;)
+    alert tcp any any -> any 502 (msg:"CYBERSIM-OT Modbus report slave ID (recon)"; flow:to_server,established; modbus_func:report_slave_id; classtype:network-scan; sid:1002313; rev:1;)
+
+    alert tcp !$OT_EWS any -> $OT_PLC 8080 (msg:"CYBERSIM-OT OpenPLC program upload from non-engineering host"; flow:to_server,established; content:"POST /upload-program",depth 24; classtype:attempted-admin; sid:1002320; rev:1;)
+  ]]
+}
+
+event_filter =
+{
+  { gid = 1, sid = 1002310, type = 'limit', track = 'by_src', count = 1, seconds = 60 },
+  { gid = 1, sid = 1002313, type = 'limit', track = 'by_src', count = 1, seconds = 60 },
+  { gid = 1, sid = 1002301, type = 'limit', track = 'by_src', count = 5, seconds = 60 },
+  { gid = 1, sid = 1002302, type = 'limit', track = 'by_src', count = 5, seconds = 60 },
+  { gid = 1, sid = 1002303, type = 'limit', track = 'by_src', count = 5, seconds = 60 },
+  { gid = 1, sid = 1002304, type = 'limit', track = 'by_src', count = 5, seconds = 60 },
+}
+
+alert_json =
+{
+  file = true,
+  fields = 'timestamp seconds iface pkt_num proto src_addr src_port dst_addr dst_port rule action msg class'
+}

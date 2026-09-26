@@ -1,0 +1,61 @@
+{{ ansible_managed | comment }}
+# PAO-OT-SIM-01 role: process side -- simulation (field I/O), EWS, HMI.
+# Address-bearing image files are bind-mounted from ./overrides (translated
+# onto {{ ot_ics_subnet }} at deploy time).
+services:
+  simulation:
+    image: fortiphyd/grfics-simulation
+    container_name: simulation
+    hostname: simulation
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    ports: ["80:80"]
+    healthcheck: {test: ["CMD","nc","-z","localhost","55555"], interval: 5s, retries: 5}
+    dns: ["{{ ot_ics_gateway }}"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./overrides/entrypoint.sh:/entrypoint.sh:ro
+      - ./overrides/interfaces:/etc/network/interfaces:ro
+      - ./overrides/modbus:/app/modbus:ro
+    networks:
+      a-grfics-admin: {priority: 10}
+      b-ics-net: {ipv4_address: "{{ ot_addr.sim }}", priority: 100}
+  ews:
+    image: fortiphyd/grfics-workstation
+    container_name: EWS
+    hostname: EWS
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    ports: ["6080:6080"]
+    healthcheck: {test: ["CMD","curl","-sf","http://localhost:6080/"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s}
+    dns: ["{{ ot_ics_gateway }}"]
+    volumes:
+      - ./overrides/ews-start.sh:/usr/local/bin/start.sh:ro
+    networks:
+      a-grfics-admin: {priority: 10}
+      b-ics-net: {ipv4_address: "{{ ot_addr.ews }}", priority: 100}
+  hmi:
+    image: fortiphyd/grfics-scadalts
+    container_name: HMI
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    ports: ["6081:8080"]
+    healthcheck: {test: ["CMD","curl","-sf","http://localhost:8080/"], interval: 15s, timeout: 5s, retries: 5, start_period: 60s}
+    dns: ["{{ ot_dmz_gateway }}"]
+    volumes:
+      - scadalts_db:/var/lib/mysql
+    networks:
+      a-grfics-admin: {priority: 10}
+      c-dmz-net: {ipv4_address: "{{ ot_addr.hmi }}", priority: 100}
+networks:
+  b-ics-net:
+    driver: macvlan
+    driver_opts: {parent: "{{ ot_nic }}"}
+    ipam: {config: [{subnet: "{{ ot_ics_subnet }}", gateway: "{{ ot_ics_gateway }}"}]}
+  c-dmz-net:
+    driver: macvlan
+    driver_opts: {parent: "{{ ot_nic }}"}
+    ipam: {config: [{subnet: "{{ ot_dmz_subnet }}", gateway: "{{ ot_dmz_gateway }}"}]}
+  a-grfics-admin: {driver: bridge}
+volumes:
+  scadalts_db: {name: scadalts_db}

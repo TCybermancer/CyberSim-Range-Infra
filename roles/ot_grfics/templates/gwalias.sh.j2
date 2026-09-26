@@ -1,0 +1,12 @@
+#!/bin/sh
+{{ ansible_managed | comment }}
+# Router gateway-alias wrapper. Docker's macvlan driver reserves each network's
+# ipam gateway IP, so the router cannot take {{ ot_ics_gateway }}/{{ ot_dmz_gateway }} as a
+# container address. Instead the router holds ordinary host addresses and adds
+# the gateways as secondary aliases here, then runs the real entrypoint.
+for pair in $(ip -o -4 addr show | awk '$4 ~ /^{{ ot_vlan_prefix }}\./ {print $2":"$4}'); do
+  ifc=${pair%%:*}; a=${pair#*:}; o=${a#{{ ot_vlan_prefix }}.}; o=${o%/*}
+  [ "$o" -le {{ ot_ics_last_host }} ] && ip addr add {{ ot_ics_gateway }}/{{ ot_ics_subnet.split('/')[1] }} dev "$ifc" 2>/dev/null || true
+  [ "$o" -ge {{ ot_dmz_first_host }} ] && ip addr add {{ ot_dmz_gateway }}/{{ ot_dmz_subnet.split('/')[1] }} dev "$ifc" 2>/dev/null || true
+done
+exec /entrypoint.sh "$@"

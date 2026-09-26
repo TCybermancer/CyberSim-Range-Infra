@@ -1,0 +1,6 @@
+{{ ansible_managed | comment }}
+# Point {{ ot_feed_service }} at the OT-specific config (ICS inspectors + rules).
+# Reversible: delete this file, `systemctl daemon-reload`, restart the service.
+[Service]
+ExecStart=
+ExecStart={{ ot_snort_bin }} -q -c {{ ot_feed_config }} -i {{ ot_feed_iface }} --daq pcap --daq-mode passive --snaplen 65535 --daq-dir {{ ot_snort_daq_dir }} -A alert_json -l {{ ot_feed_log_dir }}

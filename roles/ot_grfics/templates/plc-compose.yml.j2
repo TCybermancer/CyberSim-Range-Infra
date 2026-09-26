@@ -1,0 +1,26 @@
+{{ ansible_managed | comment }}
+# Controller role: OpenPLC only. Slave device list re-addressed in the
+# persistent volume (see deploy.yml). Polls the field devices at {{ ot_addr.field_io[0] }}-{{ ot_addr.field_io[-1] }}.
+services:
+  plc:
+    image: fortiphyd/grfics-plc
+    container_name: plc
+    hostname: plc
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    ports: ["8080:8080"]
+    healthcheck: {test: ["CMD","curl","-sf","http://localhost:8080/"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s}
+    dns: ["{{ ot_ics_gateway }}"]
+    networks:
+      a-grfics-admin: {priority: 10}
+      b-ics-net: {ipv4_address: "{{ ot_addr.plc }}", priority: 100}
+    volumes:
+      - plc_volume:/docker_persistent
+networks:
+  b-ics-net:
+    driver: macvlan
+    driver_opts: {parent: "{{ ot_nic }}"}
+    ipam: {config: [{subnet: "{{ ot_ics_subnet }}", gateway: "{{ ot_ics_gateway }}"}]}
+  a-grfics-admin: {driver: bridge}
+volumes:
+  plc_volume: {name: plc_volume}

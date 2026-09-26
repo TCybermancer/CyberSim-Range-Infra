@@ -86,3 +86,24 @@ ansible_become_method=sudo
 [windows_hosts:vars]
 ansible_user=svc_provisioning
 ansible_password="{{ provisioning_password }}"
+
+# --- OT/ICS plant (GRFICSv3), see deploy_ot_range.yml + docs/PAO_OT_RANGE.md ---
+[ot_process]
+# ot-sim ansible_host=192.168.200.164 ot_role=sim
+
+[ot_control]
+# ot-plc ansible_host=192.168.200.165 ot_role=plc
+
+[ot_dmz]
+# ot-dmz ansible_host=192.168.200.166 ot_role=dmz
+
+[ot_hosts:children]
+ot_process
+ot_control
+ot_dmz
+
+[ot_hosts:vars]
+ansible_user=ansible_svc
+ansible_password="{{ provisioning_password }}"
+ansible_become=true
+ansible_become_method=sudo

@@ -1,0 +1,27 @@
+---
+# ot_sensor_feed -- add ICS protocol inspection + OT detection rules to an
+# existing Snort capture feed on a monitoring host, without touching the other
+# feeds. Applied as a systemd drop-in so it is fully reversible.
+
+ot_feed_service: "snort-vlan23"                 # the passive Snort feed watching the OT VLAN
+ot_feed_iface: "ens225"                          # its capture NIC (SPAN/mirror of the OT VLAN)
+ot_feed_config: "/etc/snort/snort-ot-vlan23.lua" # OT-specific config this role installs
+ot_snort_bin: "/usr/local/bin/snort"
+ot_snort_daq_dir: "/usr/local/lib/daq"
+ot_feed_log_dir: "/var/log/snort/vlan23"
+
+# HOME_NET for the OT feed: the enterprise role subnets plus the OT VLAN.
+ot_sensor_home_net: "[10.20.20.0/24,10.20.21.0/24,10.20.22.0/24,10.20.24.0/24,10.20.23.0/24]"
+
+# OT asset addresses (kept in sync with ot_grfics/defaults). Used to scope the
+# "who may speak Modbus to what" allow-list rules.
+ot_sensor_plc: "10.20.23.2"
+ot_sensor_ews: "10.20.23.5"
+ot_sensor_hmi: "10.20.23.140"
+ot_sensor_field_io:
+  - "10.20.23.10"
+  - "10.20.23.11"
+  - "10.20.23.12"
+  - "10.20.23.13"
+  - "10.20.23.14"
+  - "10.20.23.15"

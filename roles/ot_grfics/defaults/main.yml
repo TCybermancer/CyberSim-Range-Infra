@@ -1,0 +1,93 @@
+---
+# ot_grfics -- deploy a GRFICSv3 OT/ICS plant across 1-3 Docker hosts and
+# re-address it onto a range-native subnet, keeping the ICS/DMZ split.
+#
+# The plant is lab-agnostic: point it at any monitored VLAN by overriding
+# ot_vlan_subnet_* below. Every GRFICS-internal address (upstream 192.168.95
+# for ICS, 192.168.90 for DMZ) is translated to the range subnet at deploy
+# time by grfics_addr_map, so no upstream image code is vendored into the repo.
+
+# --- Target addressing (defaults match PAO VLAN 23) --------------------------
+# One /24 VLAN, split into two /25s so the ICS<->DMZ routed chokepoint (a real
+# Purdue-model boundary and a monitored pivot point) is preserved.
+ot_vlan_id: 23
+ot_portgroup: "PAO-OT-VLAN23"          # ESXi port group (promisc/forged/MAC-changes ACCEPT for macvlan)
+ot_nic: "ens192"                       # in-guest NIC attached to that port group (macvlan parent)
+
+ot_ics_subnet: "10.20.23.0/25"         # process zone
+ot_ics_gateway: "10.20.23.1"           # held by the router as a secondary alias
+ot_dmz_subnet: "10.20.23.128/25"       # IT/DMZ zone
+ot_dmz_gateway: "10.20.23.129"         # held by the router as a secondary alias
+
+# Per-role host addresses within those /25s.
+ot_addr:
+  plc: "10.20.23.2"                    # OpenPLC controller
+  ews: "10.20.23.5"                    # engineering workstation
+  sim: "10.20.23.45"                   # simulation host (field-device aliases below)
+  field_io:                            # the six Modbus field devices the PLC polls
+    - "10.20.23.10"
+    - "10.20.23.11"
+    - "10.20.23.12"
+    - "10.20.23.13"
+    - "10.20.23.14"
+    - "10.20.23.15"
+  router_ics: "10.20.23.126"           # router's own ICS address (gateway .1 is a secondary alias)
+  router_dmz: "10.20.23.254"           # router's own DMZ address (gateway .129 is a secondary alias)
+  kali: "10.20.23.130"
+  caldera: "10.20.23.131"
+  hmi: "10.20.23.140"
+
+# Translation applied to every extracted GRFICS image file. Ordered longest-
+# octet-first so e.g. .1 never pre-empts .10-.15. Upstream -> range-native.
+grfics_addr_map:
+  "192.168.95.0/24": "{{ ot_ics_subnet }}"
+  "192.168.90.0/24": "{{ ot_dmz_subnet }}"
+  "192.168.95.200": "{{ ot_ics_gateway }}"    # upstream router ICS main -> our ICS gw
+  "192.168.95.45": "{{ ot_addr.sim }}"
+  "192.168.95.15": "{{ ot_addr.field_io[5] }}"
+  "192.168.95.14": "{{ ot_addr.field_io[4] }}"
+  "192.168.95.13": "{{ ot_addr.field_io[3] }}"
+  "192.168.95.12": "{{ ot_addr.field_io[2] }}"
+  "192.168.95.11": "{{ ot_addr.field_io[1] }}"
+  "192.168.95.10": "{{ ot_addr.field_io[0] }}"
+  "192.168.95.5": "{{ ot_addr.ews }}"
+  "192.168.95.2": "{{ ot_addr.plc }}"
+  "192.168.95.1": "{{ ot_ics_gateway }}"
+  "192.168.90.200": "{{ ot_dmz_gateway }}"    # upstream router DMZ main -> our DMZ gw
+  "192.168.90.250": "{{ ot_addr.caldera }}"
+  "192.168.90.107": "{{ ot_addr.hmi }}"
+  "192.168.90.6": "{{ ot_addr.kali }}"
+  "192.168.90.1": "{{ ot_dmz_gateway }}"
+
+# --- Docker / storage --------------------------------------------------------
+ot_docker_dir: /var/lib/docker         # backed by a dedicated disk (see ot_docker_device)
+ot_docker_device: /dev/sdb
+ot_compose_dir: /opt/grfics
+ot_grfics_compose_url: "https://raw.githubusercontent.com/Fortiphyd/GRFICSv3/main/docker-compose.yml"
+
+# Which GRFICS services this host runs. Set per-host in inventory:
+#   ot_role: sim   -> simulation, EWS, HMI          (process side)
+#   ot_role: plc   -> OpenPLC only                  (controller)
+#   ot_role: dmz   -> router, kali, caldera         (IT/DMZ + attacker)
+ot_role: sim
+
+# Dotted netmask matching the /25 split (used by the simulation interfaces file).
+ot_ics_netmask: "255.255.255.128"
+
+# Images pulled per role.
+ot_role_images:
+  sim:
+    - fortiphyd/grfics-simulation
+    - fortiphyd/grfics-workstation
+    - fortiphyd/grfics-scadalts
+  plc:
+    - fortiphyd/grfics-plc
+  dmz:
+    - fortiphyd/grfics-router
+    - fortiphyd/grfics-attacker
+    - fortiphyd/grfics-caldera
+
+# Derived helpers for the gateway-alias wrapper (the /25 split boundary).
+ot_vlan_prefix: "10.20.23"      # first three octets of the OT VLAN
+ot_ics_last_host: 127          # highest host in the ICS /25
+ot_dmz_first_host: 128         # lowest host in the DMZ /25

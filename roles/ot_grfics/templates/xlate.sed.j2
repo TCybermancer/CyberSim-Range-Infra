@@ -1,0 +1,6 @@
+{{ ansible_managed | comment }}
+# Address translation: upstream GRFICS 192.168.95/90 -> range-native subnet.
+# Ordered longest-octet-first so e.g. .1 never pre-empts .10-.15.
+{% for old, new in grfics_addr_map.items() %}
+s#{{ old | regex_replace('\.', '\\.') }}#{{ new }}#g
+{% endfor %}

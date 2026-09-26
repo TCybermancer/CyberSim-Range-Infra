@@ -1,0 +1,89 @@
+---
+# Docker CE on Rocky, with the image store on a dedicated disk. Docker 29 keeps
+# images under containerd, so /var/lib/containerd is bind-mounted onto the same
+# disk -- otherwise the ~26 GB of GRFICS images fill the small root volume.
+
+- name: Create an XFS filesystem on the Docker disk
+  community.general.filesystem:
+    fstype: xfs
+    dev: "{{ ot_docker_device }}"
+
+- name: Mount the Docker disk
+  ansible.posix.mount:
+    path: "{{ ot_docker_dir }}"
+    src: "{{ ot_docker_device }}"
+    fstype: xfs
+    opts: defaults
+    state: mounted
+
+- name: Add the Docker CE repository
+  ansible.builtin.yum_repository:
+    name: docker-ce
+    description: Docker CE Stable
+    baseurl: https://download.docker.com/linux/rhel/$releasever/$basearch/stable
+    gpgcheck: true
+    gpgkey: https://download.docker.com/linux/rhel/gpg
+
+- name: Install Docker CE
+  ansible.builtin.dnf:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-compose-plugin
+    state: present
+
+- name: Stop Docker before relocating containerd
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: stopped
+  loop: [docker.socket, docker, containerd]
+  failed_when: false
+
+- name: Create the containerd target on the Docker disk
+  ansible.builtin.file:
+    path: "{{ ot_docker_dir }}/containerd"
+    state: directory
+    mode: "0711"
+
+- name: Detect whether containerd is already relocated
+  ansible.builtin.command: findmnt -rn /var/lib/containerd
+  register: ot_containerd_mnt
+  changed_when: false
+  failed_when: false
+
+- name: Seed and bind-mount containerd onto the Docker disk
+  when: ot_containerd_mnt.rc != 0
+  block:
+    - name: Copy any existing containerd state onto the disk
+      ansible.builtin.command: rsync -aHAX /var/lib/containerd/ {{ ot_docker_dir }}/containerd/
+      register: ot_containerd_seed
+      changed_when: ot_containerd_seed.stdout | length > 0
+      failed_when: false
+
+    - name: Reset the containerd mountpoint
+      ansible.builtin.file:
+        path: /var/lib/containerd
+        state: "{{ item }}"
+        mode: "0711"
+      loop: [absent, directory]
+
+    - name: Bind-mount containerd onto the Docker disk
+      ansible.posix.mount:
+        path: /var/lib/containerd
+        src: "{{ ot_docker_dir }}/containerd"
+        fstype: none
+        opts: bind,x-systemd.requires-mounts-for={{ ot_docker_dir }}
+        state: mounted
+
+- name: Enable and start Docker
+  ansible.builtin.systemd:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Add the deploy user to the docker group
+  ansible.builtin.user:
+    name: "{{ ansible_user | default('ansible_svc') }}"
+    groups: docker
+    append: true

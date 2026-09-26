@@ -1,0 +1,30 @@
+---
+# ot_grfics -- entry point. Prepares Docker, then deploys the GRFICS services
+# for this host's ot_role and re-addresses them onto the range subnet.
+
+- name: Validate ot_role
+  ansible.builtin.assert:
+    that: ot_role in ['sim', 'plc', 'dmz']
+    fail_msg: "ot_role must be one of sim|plc|dmz (got '{{ ot_role }}')"
+
+- name: Prepare Docker engine and storage
+  ansible.builtin.include_tasks: docker.yml
+
+- name: Bring up the OT NIC as an addressless macvlan parent
+  community.general.nmcli:
+    conn_name: ot-vlan{{ ot_vlan_id }}
+    ifname: "{{ ot_nic }}"
+    type: ethernet
+    method4: disabled
+    method6: disabled
+    autoconnect: true
+    state: present
+
+- name: Ensure the compose directory exists
+  ansible.builtin.file:
+    path: "{{ ot_compose_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Deploy this host's GRFICS role
+  ansible.builtin.include_tasks: deploy.yml

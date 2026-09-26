@@ -1,0 +1,31 @@
+---
+# Deploy a GRFICSv3 OT/ICS plant onto a monitored range VLAN, split across
+# three Docker hosts (process / controller / DMZ), re-addressed onto the
+# range's own subnet, and add ICS detection to the range sensor.
+#
+# Prerequisites (done once, outside this playbook):
+#   * An ESXi port group on the OT VLAN with promiscuous / forged-transmit /
+#     MAC-change ACCEPT (macvlan needs this). See docs/PAO_OT_RANGE.md.
+#   * Three Linux hosts cloned from images/linux-server-base.ova, each with a
+#     dedicated Docker disk and a NIC on that port group. Group them as below.
+#
+# Inventory (see inventory.ini.example):
+#   [ot_process]  ot-sim  ansible_host=...   ot_role=sim
+#   [ot_control]  ot-plc  ansible_host=...   ot_role=plc
+#   [ot_dmz]      ot-dmz  ansible_host=...   ot_role=dmz
+#   [ot_hosts:children]
+#   ot_process
+#   ot_control
+#   ot_dmz
+
+- name: Deploy the GRFICS OT plant
+  hosts: ot_hosts
+  gather_facts: true
+  roles:
+    - ot_grfics
+
+- name: Add ICS detection to the range sensor
+  hosts: monitoring_servers
+  gather_facts: false
+  roles:
+    - ot_sensor_feed

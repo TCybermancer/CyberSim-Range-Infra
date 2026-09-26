@@ -1,0 +1,62 @@
+{{ ansible_managed | comment }}
+# DMZ/attacker role: router (bridges ICS<->DMZ), kali, caldera.
+# The router takes ordinary addresses and adds the gateways as aliases via
+# gwalias.sh; kali's static route is translated in ./overrides-dmz.
+services:
+  router:
+    image: fortiphyd/grfics-router
+    container_name: router
+    hostname: router
+    restart: unless-stopped
+    entrypoint: ["/bin/sh","/gwalias.sh"]
+    command: ["/usr/bin/supervisord","-c","/etc/supervisor/supervisord.conf"]
+    healthcheck: {test: ["CMD","bash","-c","ip route | grep -q {{ ot_vlan_prefix }} || exit 1"], interval: 5s, retries: 5}
+    cap_add: [NET_ADMIN, NET_RAW]
+    sysctls: {net.ipv4.ip_forward: '1'}
+    environment: [FWUI_SECRET_KEY=change-me-per-deployment]
+    ports: ["51820:51820/udp"]
+    volumes:
+      - router_config:/etc/firewall
+      - ./overrides-dmz/gwalias.sh:/gwalias.sh:ro
+    networks:
+      a-grfics-admin: {}
+      b-ics-net: {ipv4_address: "{{ ot_addr.router_ics }}"}
+      c-dmz-net: {ipv4_address: "{{ ot_addr.router_dmz }}"}
+  kali:
+    image: fortiphyd/grfics-attacker
+    container_name: kali
+    hostname: kali
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    ports: ["6088:6080"]
+    healthcheck: {test: ["CMD","curl","-sf","http://localhost:6080/"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s}
+    dns: ["{{ ot_dmz_gateway }}"]
+    volumes:
+      - ./overrides-dmz/kali-start.sh:/usr/local/bin/start.sh:ro
+    networks:
+      a-grfics-admin: {priority: 10}
+      c-dmz-net: {ipv4_address: "{{ ot_addr.kali }}", priority: 100}
+    sysctls: {net.ipv4.conf.default.arp_announce: 2, net.ipv4.conf.all.arp_announce: 2}
+  caldera:
+    image: fortiphyd/grfics-caldera
+    container_name: caldera
+    hostname: caldera
+    restart: unless-stopped
+    ports: ["8888:8888"]
+    healthcheck: {test: ["CMD","curl","-sf","http://localhost:8888/"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s}
+    dns: ["{{ ot_dmz_gateway }}"]
+    networks:
+      a-grfics-admin: {priority: 10}
+      c-dmz-net: {ipv4_address: "{{ ot_addr.caldera }}", priority: 100}
+networks:
+  b-ics-net:
+    driver: macvlan
+    driver_opts: {parent: "{{ ot_nic }}"}
+    ipam: {config: [{subnet: "{{ ot_ics_subnet }}", gateway: "{{ ot_ics_gateway }}"}]}
+  c-dmz-net:
+    driver: macvlan
+    driver_opts: {parent: "{{ ot_nic }}"}
+    ipam: {config: [{subnet: "{{ ot_dmz_subnet }}", gateway: "{{ ot_dmz_gateway }}"}]}
+  a-grfics-admin: {driver: bridge}
+volumes:
+  router_config: {name: router_config}
